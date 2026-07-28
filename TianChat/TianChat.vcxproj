@@ -238,6 +238,7 @@
     <ClCompile Include="chatuserlist.cpp" />
     <ClCompile Include="chatuserwid.cpp" />
     <ClCompile Include="chatview.cpp" />
+    <ClCompile Include="ClickableLabel.cpp" />
     <ClCompile Include="clickedbtn.cpp" />
     <ClCompile Include="clickedlabel.cpp" />
     <ClCompile Include="clickedoncelabel.cpp" />
@@ -245,6 +246,7 @@
     <ClCompile Include="conuseritem.cpp" />
     <ClCompile Include="customizeedit.cpp" />
     <ClCompile Include="customizetextedit.cpp" />
+    <ClCompile Include="filetcpmgr.cpp" />
     <ClCompile Include="findfaildlg.cpp" />
     <ClCompile Include="findsuccessdlg.cpp" />
     <ClCompile Include="friendinfopage.cpp" />
@@ -306,6 +308,8 @@
     <QtMoc Include="friendinfopage.h" />
     <QtMoc Include="friendlabel.h" />
     <QtMoc Include="customizetextedit.h" />
+    <QtMoc Include="filetcpmgr.h" />
+    <QtMoc Include="ClickableLabel.h" />
     <ClInclude Include="global.h" />
     <QtMoc Include="grouptipitem.h" />
     <QtMoc Include="httpmgr.h" />

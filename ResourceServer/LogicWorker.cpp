@@ -664,7 +664,17 @@ void LogicWorker::RegisterCallBacks()
 			//该消息是接收方客户端发送过来的,服务器将资源存储在发送方的文件夹中
 			auto uid_str = std::to_string(chat_msg->sender_id);
 			auto file_path = (file_dir / uid_str / chat_msg->content);
-			boost::uintmax_t file_size = boost::filesystem::file_size(file_path);
+			//这里防止文件不存在而报错
+			boost::system::error_code ec;
+			auto file_size = boost::filesystem::file_size(file_path, ec);
+			if (ec) {
+				Json::Value rtvalue;
+				rtvalue["error"] = ErrorCodes::FileReadFailed; // 或你已有的错误码
+				rtvalue["message_id"] = chat_msg->message_id;
+				rtvalue["name"] = chat_msg->content;
+				session->Send(rtvalue.toStyledString(), ID_IMG_CHAT_DOWN_INFO_SYNC_RSP);
+				return;
+			}
 
 			// 在异步任务完成后调用
 			Json::Value rtvalue ;

@@ -204,6 +204,12 @@
     <ClCompile Include="customizetextedit.cpp">
       <Filter>Generated Files</Filter>
     </ClCompile>
+    <ClCompile Include="filetcpmgr.cpp">
+      <Filter>Generated Files</Filter>
+    </ClCompile>
+    <ClCompile Include="ClickableLabel.cpp">
+      <Filter>Generated Files</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <QtMoc Include="adduseritem.h">
@@ -354,6 +360,12 @@
       <Filter>Generated Files</Filter>
     </QtMoc>
     <QtMoc Include="customizetextedit.h">
+      <Filter>Generated Files</Filter>
+    </QtMoc>
+    <QtMoc Include="filetcpmgr.h">
+      <Filter>Generated Files</Filter>
+    </QtMoc>
+    <QtMoc Include="ClickableLabel.h">
       <Filter>Generated Files</Filter>
     </QtMoc>
   </ItemGroup>

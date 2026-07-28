@@ -61,6 +61,7 @@ int main()
 			io_context.stop();
 			pool->Stop();
 			server->Shutdown();
+			LogicSystem::GetInstance()->SetServer(nullptr);
 			});
 		
 	
