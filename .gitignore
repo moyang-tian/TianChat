@@ -166,6 +166,9 @@ logs/
 *.orig
 *.old
 
+# Runtime-uploaded resource files, grouped by user id.
+ResourceServer/[0-9]*/
+
 # ============================================================
 # OS files
 # ============================================================
