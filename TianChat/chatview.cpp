@@ -8,6 +8,7 @@
 #include <QStyleOption>
 #include <QPainter>
 
+// 初始化“滚动区域 + 消息垂直布局”的组合控件，并连接滚动范围变化信号。
 ChatView::ChatView(QWidget *parent)
    : QWidget(parent)
    , isAppended(false)
@@ -45,6 +46,8 @@ ChatView::ChatView(QWidget *parent)
 
 void ChatView::appendChatItem(QWidget *item)
 {
+   // 布局最后保留一个高伸缩因子占位控件，因此消息插入到 count()-1 的位置，
+   // 这样新消息会出现在占位控件之前，同时不会破坏底部撑开效果。
    QVBoxLayout *vl = qobject_cast<QVBoxLayout *>(m_pScrollArea->widget()->layout());
    qDebug() << "vl->count() is " << vl->count();
    vl->insertWidget(vl->count()-1, item);   
@@ -53,16 +56,17 @@ void ChatView::appendChatItem(QWidget *item)
 
 void ChatView::prependChatItem(QWidget *item)
 {
-
+   // 当前没有实现历史消息头插逻辑，保留接口供以后加载更早消息时使用。
 }
 
 void ChatView::insertChatItem(QWidget *before, QWidget *item)
 {
-
+   // 当前没有实现按指定控件定位的中间插入逻辑，调用不会改变列表。
 }
 
 void ChatView::removeAllItem()
 {
+    // 逐个取出布局中的消息控件并删除；最后一个伸缩占位控件故意保留。
     QVBoxLayout *layout = qobject_cast<QVBoxLayout *>(m_pScrollArea->widget()->layout());
 
    int count = layout->count();
@@ -81,6 +85,8 @@ void ChatView::removeAllItem()
 
 bool ChatView::eventFilter(QObject *o, QEvent *e)
 {
+    // 滚动区域进入时，仅当内容超出可视范围才显示滚动条；离开后隐藏滚动条。
+    // 其他事件继续交给 QWidget，避免拦截滚动区域的默认行为。
     /*if(e->type() == QEvent::Resize && o == )
     {
 
@@ -98,6 +104,7 @@ bool ChatView::eventFilter(QObject *o, QEvent *e)
 
 void ChatView::paintEvent(QPaintEvent *event)
 {
+    // 使用当前 QStyle 的 PE_Widget 原语绘制背景，使样式表能够作用于本控件。
     QStyleOption opt;
     opt.initFrom(this);
     QPainter p(this);
@@ -107,6 +114,8 @@ void ChatView::paintEvent(QPaintEvent *event)
 
 void ChatView::onVScrollBarMoved(int min, int max)
 {
+    // appendChatItem() 可能在一次布局更新中触发多次 rangeChanged，isAppended
+    // 用来保证这些更新都把滚动条定位到底部，并在 500ms 后恢复普通状态。
     if(isAppended) //添加item可能调用多次
     {
         QScrollBar *pVScrollBar = m_pScrollArea->verticalScrollBar();
@@ -121,6 +130,7 @@ void ChatView::onVScrollBarMoved(int min, int max)
 
 void ChatView::initStyleSheet()
 {
+    // 当前没有启用自定义滚动条样式；保留的代码展示了未来可配置的样式入口。
 //    QScrollBar *scrollBar = m_pScrollArea->verticalScrollBar();
 //    scrollBar->setStyleSheet("QScrollBar{background:transparent;}"
 //                             "QScrollBar:vertical{background:transparent;width:8px;}"

@@ -48,6 +48,7 @@ FileWorker::~FileWorker()
 
 void FileWorker::RegisterHandlers()
 {
+	//文件上传
 	_handlers[ID_UPLOAD_FILE_REQ] = [this](std::shared_ptr<FileTask> task) {
 		// 解码
 		std::string decoded = base64_decode(task->_file_data);

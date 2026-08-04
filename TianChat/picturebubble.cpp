@@ -5,6 +5,7 @@
 #define PIC_MAX_WIDTH 160
 #define PIC_MAX_HEIGHT 90
 
+// 初始化图片、状态图标、进度条和点击信号；图片显示尺寸限制为 160x90。
 PictureBubble::PictureBubble(const QPixmap &picture, ChatRole role, int total, QWidget *parent)
     :BubbleFrame(role, parent), m_state(TransferState::None), m_total_size(total)
 {
@@ -65,6 +66,7 @@ PictureBubble::PictureBubble(const QPixmap &picture, ChatRole role, int total, Q
 
 void PictureBubble::adjustSize()
 {
+    // 以图片尺寸和 BubbleFrame 外边距为基础；进度条可见时额外加上其高度和间距。
     int left_margin = this->layout()->contentsMargins().left();
     int right_margin = this->layout()->contentsMargins().right();
     int v_margin = this->layout()->contentsMargins().bottom();
@@ -81,6 +83,7 @@ void PictureBubble::adjustSize()
 
 void PictureBubble::setProgress(int value, int total_value)
 {
+    // total_value 变化时更新本地总量，再把已传输字节换算为百分比显示。
     if (m_total_size != total_value) {
         m_total_size = total_value;
     }
@@ -93,6 +96,7 @@ void PictureBubble::setProgress(int value, int total_value)
 
 void PictureBubble::showProgress(bool show)
 {
+    // 进度条显隐会改变气泡高度，因此每次切换后都重新计算固定尺寸。
     if (show) {
         m_progressBar->show();
     }
@@ -104,6 +108,7 @@ void PictureBubble::showProgress(bool show)
 }
 
 void PictureBubble::resumeState() {
+    // 根据 MsgInfo 记录的方向恢复正在上传或下载的状态，并刷新覆盖图标。
     if (_msg_info->_transfer_type == TransferType::Download) {
         _msg_info->_transfer_state = TransferState::Downloading;
         m_state = TransferState::Downloading;
@@ -121,6 +126,8 @@ void PictureBubble::resumeState() {
 
 void PictureBubble::setState(TransferState state)
 {
+    // 状态同时写入控件和 MsgInfo；不同状态决定进度条显隐及覆盖图标，
+    // Completed 状态会延迟 1 秒隐藏进度条以便用户看到完成结果。
     m_state = state;
     if (_msg_info) {
         _msg_info->_transfer_state = state;
@@ -150,6 +157,7 @@ void PictureBubble::setState(TransferState state)
 
 void PictureBubble::setMsgInfo(std::shared_ptr<MsgInfo> msg)
 {
+    // 先绑定共享元数据并恢复进度，再按其已有状态同步气泡；这支持切换会话后恢复显示。
     _msg_info = msg;
     setProgress(_msg_info->_current_size, _msg_info->_total_size);
     if (_msg_info->_transfer_state == TransferState::Uploading) {
@@ -174,6 +182,7 @@ void PictureBubble::setMsgInfo(std::shared_ptr<MsgInfo> msg)
 }
 
 void PictureBubble::setDownloadFinish(std::shared_ptr<MsgInfo> msg,QString file_path) {
+    // 下载完成后读取本地图片替换占位图；msg 参数保持原有接口，当前显示逻辑使用 file_path。
     m_progressBar->setValue(100);
     setState(TransferState::Completed);
     auto picture = QPixmap(file_path);
@@ -188,6 +197,7 @@ void PictureBubble::setDownloadFinish(std::shared_ptr<MsgInfo> msg,QString file_
 
 void PictureBubble::onPictureClicked()
 {
+    // 点击行为由状态决定：传输中暂停，暂停后继续，失败时请求重试，其他状态暂不处理。
     if (_msg_info == nullptr) {
         return;
     }
@@ -218,6 +228,7 @@ void PictureBubble::onPictureClicked()
 
 void PictureBubble::updateIconOverlay()
 {
+    // 覆盖图标只表达当前可执行动作，不改变图片本身；None/Completed 等状态隐藏覆盖层。
     switch (m_state) {
     case TransferState::Downloading:
     case TransferState::Uploading:
