@@ -246,6 +246,7 @@
     <ClCompile Include="conuseritem.cpp" />
     <ClCompile Include="customizeedit.cpp" />
     <ClCompile Include="customizetextedit.cpp" />
+    <ClCompile Include="filebubble.cpp" />
     <ClCompile Include="filetcpmgr.cpp" />
     <ClCompile Include="findfaildlg.cpp" />
     <ClCompile Include="findsuccessdlg.cpp" />
@@ -310,6 +311,7 @@
     <QtMoc Include="customizetextedit.h" />
     <QtMoc Include="filetcpmgr.h" />
     <QtMoc Include="ClickableLabel.h" />
+    <QtMoc Include="filebubble.h" />
     <ClInclude Include="global.h" />
     <QtMoc Include="grouptipitem.h" />
     <QtMoc Include="httpmgr.h" />

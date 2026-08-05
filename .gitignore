@@ -156,6 +156,8 @@ config.ini
 # Logs, databases, temp files
 # ============================================================
 
+DEEPSEEK_HANDOFF.md
+
 logs/
 *.log
 *.db

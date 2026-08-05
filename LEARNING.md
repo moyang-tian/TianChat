@@ -6,9 +6,9 @@
 
 - **学习范围**：TianChat 源码学习，不处理博客、博客工具、页面结构或无关重构。
 - **当前阶段**：图片文件传输链路已完成初步学习；这不代表整个客户端已经掌握。
-- **当前断点**：普通文件 `FILE_MSG` 发送仍未实现，上传失败状态/重试不完整，上传完成状态不完整，重新登录后没有自动续传。
+- **当前断点**：普通文件 `FILE_MSG` 的发送、ChatServer 建立聊天记录、ResourceServer 上传、完成通知和接收端 1057/1058 下载链路已经在源码中接通；当前重点是理解单块文件的 1041 首块通知分流、失败状态和发送/接收状态如何收敛。
 - **学习方式**：交替答疑；先开卷定位源码，再让用户用自己的话复述。已通过的机械细节不重复追问，每轮最多一个理解检查问题。
-- **下一步**：用户明确要求实现功能后，先从普通文件 `FILE_MSG` 的协议和调用链开始设计；未明确要求前不修改 TianChat 源码。登录、主窗口、联系人模块仍可作为后续学习主题。
+- **下一步**：先学习并确认接收端从 1059 通知到 1057 下载请求、1058 分块写文件和 `DownloadFileFinished()` 更新气泡的完整数据流；之后再决定是否进入源码修复。未明确要求前不修改 TianChat 源码。
 
 ## 已掌握或已核验内容
 
@@ -30,7 +30,7 @@
 ### 文件传输
 
 - `MsgInfo` 同时保存消息类型、原文件路径、唯一文件名、大小、MD5、`_seq`、在途集合 `_flighting_seqs`、已确认集合 `_rsp_seqs`、`_last_confirmed_seq`、`_msg_id` 和传输状态：`D:\workSpace\project\TianChat\global.h:145-195`。
-- `FileTcpMgr::BatchSend()` 从 `_seq * MAX_FILE_LEN` 处读取文件，按 `MAX_CWND_SIZE` 填充在途窗口，并发送 `ID_IMG_CHAT_UPLOAD_REQ` 分块：`D:\workSpace\project\TianChat\filetcpmgr.cpp:917-988`。
+- `FileTcpMgr::BatchSend()` 从 `_seq * MAX_FILE_LEN` 处读取文件，按 `MAX_CWND_SIZE` 填充在途窗口，并根据 `MsgType` 在 `ID_IMG_CHAT_UPLOAD_REQ` 与 `ID_FILE_CHAT_UPLOAD_REQ` 之间分流：`D:\workSpace\project\TianChat\filetcpmgr.cpp:1006-1073`。
 - 收到确认后，客户端把序号从在途集合移到已确认集合，只推进连续的 `_last_confirmed_seq`；因此乱序确认不能越过缺口。状态仍为上传中时才继续 `BatchSend()`：`D:\workSpace\project\TianChat\filetcpmgr.cpp:513-600`。
 - 暂停会使任务状态变为 `Paused`；回包仍可能先更新确认和 UI，但 `TransFileIsUploading()` 为假时不再补发。恢复时把 `_seq` 设为 `_last_confirmed_seq`，再从确认位置之后继续：`D:\workSpace\project\TianChat\filetcpmgr.cpp:994-1020`、`D:\workSpace\project\TianChat\usermgr.cpp:489-511`。
 - `TransferType` 表示 `None/Download/Upload` 方向，`TransferState` 表示 `None/Downloading/Uploading/Paused/Completed/Failed` 状态；不能用一个字段代替另一个：`D:\workSpace\project\TianChat\global.h:152-165`。
@@ -44,10 +44,29 @@
 
 ## 当前实现缺口
 
-- **普通文件发送**：`ChatPage::on_send_btn_clicked()` 的 `FILE_MSG` 分支为空，虽然 `MessageTextEdit::insertFiles()` 已保存路径、预览图、唯一名、大小和 MD5，但目前不会创建普通文件聊天记录或启动上传：`D:\workSpace\project\TianChat\chatpage.cpp:529-532`、`D:\workSpace\project\TianChat\messagetextedit.cpp:174-211`。
-- **上传失败处理**：`ID_FILE_INFO_SYNC_RSP` 和 `ID_IMG_CHAT_UPLOAD_RSP` 的错误分支目前只记录错误并返回，没有设置 `TransferState::Failed` 或自动重试：`D:\workSpace\project\TianChat\filetcpmgr.cpp:442-455`、`:528-540`。
-- **上传完成状态**：上传完成路径更新进度后移除传输任务，没有明确给该 `MsgInfo` 设置 `TransferState::Completed`：`D:\workSpace\project\TianChat\filetcpmgr.cpp:477-500`、`:568-588`。
+- **ChatServer1 Visual Studio 解决方案配置**：当前 `ChatServer.sln` 的项目实例 GUID 为 `{928E91D5-6A12-493B-B1E1-363C88786DAF}`，但 `ChatServer.vcxproj` 的 `<ProjectGuid>` 为 `{E199730B-6F1C-46A4-B8E4-AE475D50D317}`。`.sln` 的 `ProjectConfigurationPlatforms` 仍绑定前者，Visual Studio 可能在生成前报 `FindActiveProjectCfgName` / `E_UNEXPECTED`。修复应使 `.sln` 的项目声明及四组配置映射 GUID 与 `.vcxproj` 一致；尚未修改该配置：`D:\workSpace\project\ChatServer\ChatServer.sln:6-23`、`D:\workSpace\project\ChatServer\ChatServer.vcxproj:21-26`。
+
+- **文件建记录与首块上传**：已接通。`FILE_MSG` 分支发送 `ID_FILE_CHAT_MSG_REQ`；ChatServer 注册 `DealChatFileMsg()` 并回复 `ID_FILE_CHAT_MSG_RSP`；客户端的独立 handler 构造 `FileChatData` 后发送首块统一同步请求 `ID_FILE_INFO_SYNC_REQ`：`D:\workSpace\project\TianChat\chatpage.cpp:596-640`、`D:\workSpace\project\ChatServer\LogicSystem.cpp:111-115`、`:974-1021`、`D:\workSpace\project\TianChat\tcpmgr.cpp:961-1068`。
+- **ResourceServer 后续块分派**：此前审查发现 `FileTask` 曾使用响应 ID，当前源码已改为传入请求 ID `ID_FILE_CHAT_UPLOAD_REQ`，与 `FileWorker` 的 handler 对齐；仍需运行时验证实际分块写入：`D:\workSpace\project\TianChat\filetcpmgr.cpp:1068-1073`、`D:\workSpace\project\ResourceServer\LogicWorker.cpp:466-556`、`D:\workSpace\project\ResourceServer\FileWorker.cpp:287-287`、`:561-568`。
+- **上传 ACK 与文件续传**：`ID_IMG_CHAT_UPLOAD_RSP`、`ID_FILE_CHAT_UPLOAD_RSP`、`ID_IMG_CHAT_CONTINUE_UPLOAD_RSP` 与 `ID_FILE_CHAT_CONTINUE_UPLOAD_RSP` 都已注册。四个 handler 均先验证 `error/name/seq`、任务存在及序号仍在 `_flighting_seqs`，再移除在途序号并释放 `_cwnd_size`；正常 ACK 推进连续确认号，错误 ACK 设为 `TransferState::Failed`。文件恢复请求也按类型发送 `ID_FILE_CHAT_CONTINUE_UPLOAD_REQ`：`D:\workSpace\project\TianChat\filetcpmgr.cpp:513-905`、`:1399-1405`。
+- **上传失败闭环**：1041 首块、1044 图片续传和 1054 文件续传的 Redis 预检查失败回包现在都携带 `name/seq`。客户端 1041 handler 可定位任务、移除首块在途序号、设置 `Failed` 并通知 UI；四类后续 ACK handler 也会将已发序号的失败回包置为 `Failed`：`D:\workSpace\project\ResourceServer\LogicWorker.cpp:624-658`、`:727-756`、`:823-851`、`D:\workSpace\project\TianChat\filetcpmgr.cpp:442-463`、`:513-905`。
+- **服务端错误回包**：`FileWorker` 会把打开/写入失败放入回调结果，当前 `LogicWorker` 已保留该 `error` 并只补充元数据；客户端收到失败结果后的 `Failed` 状态和重试仍未实现：`D:\workSpace\project\ResourceServer\FileWorker.cpp:325-337`、`D:\workSpace\project\ResourceServer\LogicWorker.cpp:489-504`、`:581-594`、`D:\workSpace\project\TianChat\filetcpmgr.cpp:617-630`。
+- **首块单块完成状态**：首块发送前已写入 `_current_size`，确认路径写入 `_rsp_size = _total_size` 与 `_rsp_seqs`；首块 `last` 分支现在也会在移除任务前设置 `TransferState::Completed`。不能改成 `_last_confirmed_seq * MAX_FILE_LEN`，因为最后一块可能不足一个分块：`D:\workSpace\project\TianChat\tcpmgr.cpp:934-936`、`:1046-1048`、`D:\workSpace\project\TianChat\filetcpmgr.cpp:470-503`。
+- **接收端通知**：已接通静态调用链。ResourceServer 在最后块写入后调用 `NotifyChatFileMsg()`；gRPC proto、ResourceServer 客户端、ChatServer `NotifyChatFileMsg()`、`CSession::NotifyChatFileRecv()` 和客户端 `ID_NOTIFY_FILE_CHAT_MSG_REQ` handler 都已存在，最终发出 `sig_file_chat_msg` 给 `ChatDialog`：`D:\workSpace\project\ResourceServer\FileWorker.cpp:341-365`、`D:\workSpace\project\ResourceServer\ChatServerGrpcClient.cpp:42-76`、`D:\workSpace\project\ChatServer\ChatServiceImpl.cpp:243-264`、`D:\workSpace\project\ChatServer\CSession.cpp:282-295`、`D:\workSpace\project\TianChat\tcpmgr.cpp:1148-1221`、`D:\workSpace\project\TianChat\chatdialog.cpp:318-328`。尚未做编译和端到端验证。
+- **接收端文件下载链路已接通但未运行验证**：客户端文件通知 handler 创建传输任务并发送 `ID_FILE_CHAT_DOWN_REQ`；ResourceServer 在 `LogicWorker::RegisterCallBacks()` 中注册该请求，创建 `DownloadTask` 并回传 `ID_FILE_CHAT_DOWN_RSP`；`FileTcpMgr` 按 `seq` 写入本地文件，未完成时继续请求下一块，完成时发出 `sig_download_finish`：`D:\workSpace\project\TianChat\tcpmgr.cpp:1148-1221`、`D:\workSpace\project\ResourceServer\LogicWorker.cpp:984-1050`、`D:\workSpace\project\TianChat\filetcpmgr.cpp:894-1010`。当前仍未编译和端到端验证。
+- **历史文件消息**：当前历史解析、缺失文件占位函数、`AppendChatMsg()` 和 `AppendOtherMsg()` 均已增加文件对象/气泡分支；`CreatePlaceholderFileMsgL()` 同时使用 `MsgType::FILE_MSG` 和 `ChatMsgType::FILE`，不会因为消息类型被传成图片而进入图片分支：`D:\workSpace\project\TianChat\tcpmgr.cpp:794-843`、`:1180-1207`、`D:\workSpace\project\TianChat\chatpage.cpp:91-186`、`:201-312`。
+- **文件气泡预览**：接收端 `DownloadFileFinished()` 先通过 `QFileIconProvider` 根据 `file_path` 生成系统图标，更新 `FileChatData::_msg_info` 的预览和完成状态，再调用 `FileBubble::setDownloadFinish()`；当前 `FileBubble` 的声明和定义只接收 `std::shared_ptr<MsgInfo>`，但 `ChatPage` 仍传入第二个 `file_path` 参数，源码接口不一致，编译状态待核验。发送端已使用 `msgList[i]->_preview_pix` 构造 `FileBubble`：`D:\workSpace\project\TianChat\chatpage.cpp:415-467`、`D:\workSpace\project\TianChat\filebubble.h:67-72`、`D:\workSpace\project\TianChat\filebubble.cpp:185-196`。
+- **单块资源完成通知分流**：1041 首块请求携带 `resource_type`，并经 `FileTask::_resource_type` 传入共用 handler；完成时 `"image"` 调用 `NotifyChatImgMsg()`，`"file"` 调用 `NotifyChatFileMsg()`，单块资源不会再走反向在线通知：`D:\workSpace\project\TianChat\tcpmgr.cpp:944`、`:1056`、`D:\workSpace\project\ResourceServer\LogicWorker.cpp:569-666`、`D:\workSpace\project\ResourceServer\FileWorker.cpp:428-456`。
+- **文件续传协议**：客户端按消息类型分别发送 `ID_FILE_CHAT_CONTINUE_UPLOAD_REQ` 或 `ID_IMG_CHAT_CONTINUE_UPLOAD_REQ`；ResourceServer 也注册了文件续传回调，客户端已处理 `ID_FILE_CHAT_CONTINUE_UPLOAD_RSP`：`D:\workSpace\project\TianChat\filetcpmgr.cpp:707-905`、`:1399-1405`、`D:\workSpace\project\ResourceServer\LogicWorker.cpp:751-837`。
+- **多 ChatServer 节点**：当前 `ChatServer2` 已注册 `ID_FILE_CHAT_MSG_REQ` 并绑定 `DealChatFileMsg()`；仍应在编译和端到端联调时核对其实现与 ChatServer1 的落库、回包和通知行为一致：`D:\workSpace\project\ChatServer2\LogicSystem.cpp:83-117`。
+- **ChatServer 落库失败处理**：`DealChatFileMsg()` 调用 `AddChatMsg()` 后没有检查布尔返回值，DAO 在连接失败或 SQL 异常时可以返回 `false`；随后仍发送成功回包和当前 `message_id`，可能把未落库消息继续交给资源上传：`D:\workSpace\project\ChatServer\LogicSystem.cpp:1003-1021`、`D:\workSpace\project\ChatServer\MysqlDao.cpp:1007-1058`。
+- **ResourceServer 元数据解析和类型边界**：`FileTask` 与 `FileInfo` 的 `total_size/trans_size` 为 `int64_t`；1041、1044 和 1054 已从字符串 `std::stoll()` 读取并以 `std::to_string()` 回包，不会在这些路径发生 32 位窄化。JSON 解析结果、空值和 `stoll` 异常仍未处理，属于后续健壮性项：`D:\workSpace\project\ResourceServer\FileWorker.h:15-41`、`D:\workSpace\project\ResourceServer\FileInfo.h:4-14`、`D:\workSpace\project\ResourceServer\LogicWorker.cpp:569-666`、`:673-851`。
+- **文件完整性和任务隔离**：ResourceServer 按 `seq == 1` 选择覆盖或追加，没有校验请求序号、偏移、数据长度或 MD5；Redis 上传状态使用 `file_upload_<name>`，相同文件名的并发任务可能互相覆盖：`D:\workSpace\project\ResourceServer\LogicWorker.cpp:514-548`、`D:\workSpace\project\ResourceServer\FileWorker.cpp:313-338`、`D:\workSpace\project\ResourceServer\RedisMgr.cpp:499-540`。
+- **完成通知配置**：`ChatServerGrpcClient` 同时读取 `chatserver1` 与 `chatserver2`，但当前 `ResourceServer/config.ini` 的 `[PeerServer]` 只配置 `chatserver2`；当接收者所在节点为 ChatServer1 时，通知链存在配置缺口，实际运行时是否使用另一份配置待核验：`D:\workSpace\project\ResourceServer\ChatServerGrpcClient.cpp:42-51`、`D:\workSpace\project\ResourceServer\config.ini:30-36`。
+- **ACK 窗口防重复**：四类上传/续传 ACK handler 已先确认 `seq` 在 `_flighting_seqs` 中，再删除该序号并在 `_cwnd_size > 0` 时递减；重复或无法定位的 ACK 不会重复释放窗口：`D:\workSpace\project\TianChat\filetcpmgr.cpp:513-905`。
 - **重登录恢复**：客户端传输表是进程内的 `_name_to_msg_info`；当前源码未发现 `offlineLogin()` 或登录成功流程自动调用 `ContinueUploadFile()`。Redis 的临时进度也受 TTL 限制：`D:\workSpace\project\TianChat\usermgr.h:106`、`D:\workSpace\project\TianChat\mainwindow.cpp:142-160`、`D:\workSpace\project\TianChat\filetcpmgr.cpp:909-911`、`D:\workSpace\project\ResourceServer\RedisMgr.cpp:509-510`。
+- **普通文件协议号**：客户端、ChatServer、ChatServer2 和 ResourceServer 已声明相同的 `ID_FILE_CHAT_*` 编号 `1049-1058`；目前只是常量对齐，相关回调和发送分支仍未全部接入：`D:\workSpace\project\TianChat\global.h:101-113`、`D:\workSpace\project\ChatServer\const.h:80-89`、`D:\workSpace\project\ChatServer2\const.h:80-89`、`D:\workSpace\project\ResourceServer\const.h:130-142`、`D:\workSpace\project\TianChat\filetcpmgr.cpp:979-1095`、`D:\workSpace\project\ResourceServer\LogicWorker.cpp:374-748`。
+- 协议枚举不得因排版随意改名，只追加新文件协议。服务端登录保留项目已有的 `MSG_CHAT_LOGIN`、`MSG_CHAT_LOGIN_RSP`；心跳回包统一使用 `ID_HEART_BEAT_RSP`，并同步定义与调用。新增 `ID_FILE_CHAT_*` 保持不变：`D:\workSpace\project\ChatServer\const.h:56-72`、`D:\workSpace\project\ChatServer\LogicSystem.cpp:84,131,589`、`D:\workSpace\project\ChatServer2\const.h:56-72`、`D:\workSpace\project\ChatServer2\LogicSystem.cpp:84,131,589`。
 
 ## 我的错误理解及修正
 
@@ -57,6 +76,16 @@
 - `message_id` 不是接收者标识；接收者 ID 决定通知谁，`message_id` 决定是哪条聊天记录。
 - 服务器保存了聊天记录和临时传输状态，但客户端当前没有在重新登录时自动利用这些状态恢复上传。
 - `TransferType::Upload` 只表示方向，不能代表上传中、暂停、完成或失败；状态必须由 `TransferState` 表示。
+- `calculateFileHash()` 使用一个持续累积状态的 `QCryptographicHash(Md5)`：循环每次读取 1 MB 并调用 `addData()`，最后对全部已加入的数据调用 `result()`，因此分块读取得到的结果等价于一次性读取完整文件计算 MD5，而不是分别计算各块 MD5 后拼接：`D:\workSpace\project\TianChat\global.cpp:46-63`。
+- 此前档案把普通文件描述成“没有独立 `FileBubble`”已经过期；当前工作树已新增 `FileBubble`，`FILE_MSG` 分支也使用 `FileChatData` 和 `ChatMsgType::FILE`，但接收端、历史消息和完成回调仍未全部接入：`D:\workSpace\project\TianChat\chatpage.cpp:552-596`、`D:\workSpace\project\TianChat\filebubble.cpp:10-254`、`D:\workSpace\project\TianChat\userdata.h:236-251`。
+- 图片发送时立即显示本地预览；接收时先显示占位图，下载完成后由 `ChatPage::DownloadFileFinished()` 调用 `PictureBubble::setDownloadFinish()`，再加载本地文件替换占位图。当前该回调只处理 `IMG_MSG`，普通文件完成后应更新文件气泡状态，通常保留文件图标而不是把文件内容加载成 `QPixmap`：`D:\workSpace\project\TianChat\chatpage.cpp:348-365`、`D:\workSpace\project\TianChat\picturebubble.cpp:184-195`。
+- `MessageTextEdit::getFileIconPixmap()` 通过 `QFileIconProvider::icon(QFileInfo)` 请求当前操作系统对该文件的关联图标，再把图标、文件名和格式化大小绘制到一张新的 `QPixmap` 中；图标通常由扩展名/系统文件关联决定，不是文件内容本身，也不保证不同操作系统、图标主题或默认打开程序下完全一致：`D:\workSpace\project\TianChat\messagetextedit.cpp:285-321`。
+- `insertImages()` 和 `insertFiles()` 都先用 `QFileInfo::isDir()` 拒绝文件夹；压缩包是普通文件，会进入 `insertFiles()`，按文件字节上传：`D:\workSpace\project\TianChat\messagetextedit.cpp:122-130`、`:174-182`。`ChatMsgType::FILE` 已声明，当前发送端 `FILE_MSG` 分支构造 `FileChatData` 并传入 `ChatMsgType::FILE`，历史文件占位函数也传入同一聊天消息类型：`D:\workSpace\project\TianChat\global.h:297-303`、`D:\workSpace\project\TianChat\chatpage.cpp:596-617`、`D:\workSpace\project\TianChat\tcpmgr.cpp:1180-1197`。
+- 当前 `ImgChatData` 除了类名外只保存一个 `std::shared_ptr<MsgInfo>`，没有图片专属字段；因此短期不必机械复制出 `FileChatData`。若正式接入 `ChatMsgType::FILE`，更适合将它泛化为 `ResourceChatData` 供图片和文件共用，或再提供语义清晰的 `FileChatData`，避免继续用图片类型表示文件：`D:\workSpace\project\TianChat\userdata.h:219-234`。
+- 当前设计决策：保留独立的 `FileChatData` 与 `ImgChatData`，因为图片和文件的气泡显示、下载完成行为和消息类型可能继续分化；两者可以共用 `MsgInfo` 的传输元数据，但复制实现会带来后续同步修改成本，因此新增差异逻辑时要同步检查两类：`D:\workSpace\project\TianChat\userdata.h:144-234`。
+- 当前图片上传首包 `ID_FILE_INFO_SYNC_REQ` 没有显式的图片/普通文件类型字段，也不是由 ResourceServer 查询 ChatServer 来判断；客户端发送的 JSON 已包含 `name`、`md5`、序号、总大小、已传大小、Base64 数据、`message_id`、发送者和接收者，ResourceServer 根据请求 ID进入统一上传处理，按 `uid/name` 生成存储路径并把数据交给 `FileTask`，文件类型语义仍由客户端和 ChatServer 的消息类型负责：`D:\workSpace\project\TianChat\tcpmgr.cpp:865-904`、`D:\workSpace\project\ResourceServer\LogicWorker.cpp:467-554`。
+- 当前实现策略：普通文件可以直接复用 ResourceServer 的统一资源写入协议，不必在首包额外增加文件类型；但客户端发送给 ChatServer 的聊天记录必须使用 `ChatMsgType::FILE`，并由客户端的文件气泡/文件回包分支处理，不能继续用 `ChatMsgType::PIC` 表示文件。
+- `ChatPage` 中连接 `FileBubble::pauseRequested/resumeRequested` 的 `connect()` 只负责信号转发，不直接修改状态；点击时 `FileBubble::onFileClicked()` 先调用 `setState(Paused)` 或 `resumeState()` 更新自身状态和覆盖图标，再由 `ChatPage::on_clicked_paused()` 修改 `UserMgr` 任务，或由 `on_clicked_resume()` 修改任务并调用 `FileTcpMgr::ContinueUploadFile/ContinueDownloadFile()`：`D:\workSpace\project\TianChat\filebubble.cpp:199-222`、`D:\workSpace\project\TianChat\chatpage.cpp:643-660`。
 
 ## 遗留疑问
 
@@ -70,9 +99,65 @@
 1. 若进入源码完善，先明确普通文件发送的业务协议和服务端落库/存储边界，再复用或扩展图片链路。
 2. 随后补齐失败状态、任务完成状态和用户可见的重试/续传入口。
 3. 若继续学习客户端，阅读路径为登录入口 → `MainWindow` 状态切换 → `ChatDialog`/联系人加载 → `TcpMgr` 请求回包。
+4. 当前已有 `FileBubble`，后续应优先补齐它与文件下载完成、打开文件、历史消息和失败状态的连接；不要再把普通文件回退成 `PictureBubble`，因为图片完成逻辑按图片加载 `QPixmap`。
 
 ## 本轮记录
 
-- **使用的文件和函数**：`TianChat/messagetextedit.cpp` 的 `getMsgList()`、`insertImages()`、`insertFiles()`、`insertFromMimeData()`；`TianChat/chatpage.cpp` 的 `on_send_btn_clicked()`、`on_clicked_resume()`；`TianChat/tcpmgr.cpp` 的图片响应处理；`TianChat/filetcpmgr.cpp` 的确认处理、`BatchSend()`、`slot_continue_upload_file()`；`ChatServer/LogicSystem.cpp` 的 `DealChatImgMsg()`；`ResourceServer/LogicWorker.cpp`、`FileWorker.cpp`、`RedisMgr.cpp` 的上传处理；`TianChat/global.h` 的消息和传输状态定义。
+- **使用的文件和函数**：`TianChat/global.cpp` 的 `calculateFileHash()`；`TianChat/messagetextedit.cpp` 的 `getMsgList()`、`insertImages()`、`insertFiles()`、`insertFromMimeData()`；`TianChat/chatpage.cpp` 的 `on_send_btn_clicked()`、`on_clicked_resume()`；`TianChat/tcpmgr.cpp` 的图片响应处理；`TianChat/filetcpmgr.cpp` 的确认处理、`BatchSend()`、`slot_continue_upload_file()`；`ChatServer/LogicSystem.cpp` 的 `DealChatImgMsg()`；`ResourceServer/LogicWorker.cpp`、`FileWorker.cpp`、`RedisMgr.cpp` 的上传处理；`TianChat/global.h` 的消息和传输状态定义。
 - **本轮核验结果**：重新确认当前源码结构和 Git 状态；skill 已精简，学习档案已删除重复逐轮问答并保留当前有效结论。未修改 TianChat 源码。
+- **本轮新增理解**：确认文件 MD5 使用 `QCryptographicHash::addData()` 逐块累积计算，分块是内存控制方式，MD5 状态仍代表从文件开头到当前已读取数据的整体结果；同时确认普通文件当前直接复用 `PictureBubble`，没有独立文件气泡；未修改 TianChat 源码。
+- **本轮新增理解**：确认图片发送时立即显示本地预览，接收时先显示占位图、下载完成后替换为真实图片；普通文件气泡应在下载完成回调中更新状态并保留文件图标，当前源码的完成回调只处理 `IMG_MSG`；未修改 TianChat 源码。
+- **本轮新增理解**：确认文件预览图中的图标来自本机 `QFileIconProvider`，是系统文件关联图标；它可在本机直接获得，但不同设备不一定相同；未修改 TianChat 源码。
+- **本轮新增理解**：确认文件夹会被 `isDir()` 拒绝，压缩包会作为普通文件处理；`ImgChatData` 当前只是 `MsgInfo` 包装器，正式区分图片和文件时应避免继续使用 `ChatMsgType::PIC` 表示文件；未修改 TianChat 源码。
+- **本轮新增理解**：决定图片和文件暂时使用独立的聊天数据类，保持业务语义清晰，同时共用 `MsgInfo` 传输元数据；未修改 TianChat 源码。
+- **本轮新增理解**：确认 `FileBubble` 的信号连接只负责把暂停/继续事件交给 `ChatPage`；气泡图标和自身状态由 `FileBubble` 更新，传输任务状态及实际暂停/继续操作由 `ChatPage`、`UserMgr` 和 `FileTcpMgr` 协作完成；未修改 TianChat 源码。
+- **本轮新增理解**：确认发送给 ResourceServer 的首个同步包没有显式文件类型，也不需要服务器查询；它通过请求 ID和统一字段处理文件字节，图片/文件的业务语义由客户端与 ChatServer 维护；未修改 TianChat 源码。
+- **本轮新增理解**：决定普通文件在 ResourceServer 层直接复用统一资源写入流程，只在 ChatServer 和客户端业务层区分 `ChatMsgType::FILE`；未修改 TianChat 源码。
+- **本轮核验结果**：恢复 `ResourceServer/const.h` 原有枚举名称和数值，只保留新增的 `ID_FILE_CHAT_* = 1049-1058`；未修改其他服务端逻辑或用户已有的无关改动。
+- **本轮协议整理结果**：将 `ID_FILE_CHAT_*` 的 `1049-1058` 声明复制到 ChatServer 和 ChatServer2，并核对其与客户端、ResourceServer 的数值一致；未实现对应业务回调，也未修改用户已有的编译产物和 DLL。
+- **本轮文件上传审查结果**：确认当前工作树的文件上传闭环至少存在客户端 `ID_FILE_CHAT_MSG_RSP` handler 缺失/图片 handler 被覆盖、ResourceServer `FileTask` 使用响应 ID导致后续块无法分派、文件 ACK 使用图片响应 ID、错误结果被覆盖、接收通知和历史/下载仍按图片处理等问题；这些结论均基于当前源码，未修改 TianChat、ChatServer 或 ResourceServer。
+- **历史复核记录修正**：此前“ChatServer2 未注册文件消息”的结论已过期；当前源码已在 `ChatServer2::LogicSystem::RegisterCallBacks()` 注册 `ID_FILE_CHAT_MSG_REQ`：`D:\workSpace\project\ChatServer2\LogicSystem.cpp:83-117`。
+- **本轮证据修正**：`ID_FILE_INFO_SYNC_REQ` 的首块任务分派本身使用了正确的请求 ID；确定的首块前阻断来自客户端缺失 `ID_FILE_CHAT_MSG_RSP` handler。`slot_continue_upload_file()` 当前仍复用图片续传 ID，属于协议声明与实现不一致；因服务端也注册了图片续传路径，是否立即阻断需结合目标协议决定，标记为实现缺口而非单独的当前主阻断。
+- **本轮用户修正后的源码核验**：确认 `ResourceServer/LogicWorker.cpp:550` 已使用 `ID_FILE_CHAT_UPLOAD_REQ`，`:503` 已发送 `ID_FILE_CHAT_UPLOAD_RSP`；确认历史消息、文件占位符、发送方 `FileBubble` 和 `ChatMsgType::FILE` 分支均已存在，之前关于“占位符仍传 `PIC`”以及“发送文件仍构造图片消息”的结论属于过期误判。第 4 点“错误结果被覆盖为成功”仍未修正。
+- **本轮答疑重点**：解释 `FileWorker` 回调结果是写入层的真实结果，`LogicWorker` 只能补充序号、文件名等元数据，不应覆盖 `result["error"]`；第 6 点完成通知和第 8 点风险含义仍待用户继续处理。
+- **本轮用户反馈**：用户确认第 4 点“写入失败被回报为成功”确实存在，计划稍后处理第 6 点；用户认为第 7 点已处理，源码复核后修正为“历史 FILE 解析和发送方气泡已增加，但接收方、占位符和消息类型仍未闭环”；用户对第 8 点的聚合风险尚未理解。
+- **本轮答疑核验**：用户将 `FileWorker` 的 `result` 与 `LogicWorker` 回调中的 `rtvalue` 误认为需要跨对象捕获；实际数据流是 `FileWorker::task->_callback(result)` → `LogicWorker` 的 `callback(const Json::Value& result)` → `Json::Value rtvalue = result`。同时确认 `AppendOtherMsg()` 当前由 `ChatDialog::slot_img_chat_msg()` 以 `ImgChatData` 调用；未来接收文件通知时，除了增加 FILE 气泡分支，还需要补上游的文件通知信号/槽，单独修改 `AppendOtherMsg()` 不足：`D:\workSpace\project\ResourceServer\FileWorker.cpp:328-336`、`D:\workSpace\project\ResourceServer\LogicWorker.cpp:490-505`、`D:\workSpace\project\TianChat\chatdialog.cpp:303-312`。
+- **本轮验证范围**：仅完成静态源码审查和 Git 状态检查，未运行编译、单元测试、服务联调或端到端上传测试；路径穿越、异常终止和缺失配置的实际运行后果仍需在隔离环境核验。
+- **本轮复查结果**：确认此前“1057/1058 没有 handler、文件下载无法进入分块传输”的结论已经过期；当前客户端、ResourceServer 的下载请求/回包 handler 均存在。新增确认 `FileBubble::setDownloadFinish()` 的当前单参数声明与 `ChatPage::DownloadFileFinished()` 的双参数调用不一致，是否已在用户本地编译中暴露需待核验。未修改 TianChat 源码。
+- **本轮交接材料**：新增 `D:\workSpace\project\DEEPSEEK_HANDOFF.md`，向后续协作者说明当前普通文件传输已接通的静态链路、协议 ID、P0/P1 缺口、脏工作树约束和建议验证顺序；未修改 TianChat 源码。
+- **本轮预览复查核验**：接收端图片和文件分支都先取得对应 `ImgChatData` 或 `FileChatData`，更新共享 `MsgInfo` 后刷新气泡；文件分支使用 `QFileIconProvider` 保留系统文件图标，`FileBubble::setDownloadFinish()` 显示 `_preview_pix`。发送端已传入 `_preview_pix`，但文件完成函数调用仍存在参数数量不一致，未修改 TianChat 源码。
+- **本轮使用的文件和函数**：`TianChat/chatpage.cpp` 的 `on_send_btn_clicked()`、`UpdateFileChatStatus()`、`AppendChatMsg()`、`AppendOtherMsg()`；`TianChat/tcpmgr.cpp` 的 `ID_FILE/ID_IMG_CHAT_MSG_RSP` handler 和历史消息解析；`TianChat/filetcpmgr.cpp` 的文件 ACK、`BatchSend()`、`slot_continue_upload_file()`；`TianChat/filebubble.cpp`；`ChatServer/LogicSystem.cpp` 的 `DealChatFileMsg()`、`CSession.cpp` 的 `NotifyChatImgRecv()`；`ResourceServer/LogicWorker.cpp`、`FileWorker.cpp` 的文件任务入队/写入/回调；`StatusServer/StatusServiceImpl.cpp`；`ChatServer2/LogicSystem.cpp`。
+- **本轮考核结果**：本轮为代码审查，不进行“已掌握”标记；普通文件上传的新增代码已定位到具体调用链和阻断点，下一步应按 P0/P1 问题修正后再做端到端验证。
+- **本轮图片/文件功能树对比结果**：以图片传输为基准逐项核对，确认文件链路已具备首块/后续块上传、下载、通知、暂停/继续、历史占位等对应功能；唯一功能缺口是 1041 首块 handler 的 `last` 分支无条件 `NotifyChatImgMsg`（单块文件会被当图片通知），以及发送端气泡曾用 `QPixmap(路径)`（已由用户修正为 `_preview_pix`）。失败状态、续传协议 1053/1054、ChatServer2、`stoll` 校验等按用户范围调整本轮不做。
 - **考核结果**：文件传输阶段通过初步源码理解检查；`MessageTextEdit` 到 `ChatPage` 的文本/图片链路基本掌握，但普通文件协议和整个客户端仍未掌握，不标记为项目整体完成。
+
+## 2026-08-05 静态复核
+
+- **本轮范围**：只检查普通文件上传相关的客户端、ChatServer、ChatServer2 和 ResourceServer 源码；未编译、未修改 TianChat 源码。
+- **已修正旧结论**：`ID_FILE_INFO_SYNC_REQ` 在 `ResourceServer/FileWorker.cpp` 的 `last` 分支当前无条件调用 `NotifyChatFileMsg()`，不是 `NotifyChatImgMsg()`；因此真正的风险是单块图片被通知为文件。首块请求需携带资源类型，且类型必须传入 `FileTask` 后再分流通知。
+- **当前待修复重点**：文件 ACK 在 `TianChat/filetcpmgr.cpp` 中先递减 `_cwnd_size` 再验证回包/在途序号；失败回包未将任务置为 `Failed`；完成路径未在移除任务前写入 `Completed`；客户端续传仍发送图片续传 ID；ResourceServer 仅用文件名维护 Redis 上传任务且未校验序号、偏移、大小和 MD5。`ChatServer2` 文件建记录回调已存在，待编译和联调核验。
+- **本轮使用的文件/函数**：`TianChat/filetcpmgr.cpp` 的 ACK 与 `slot_continue_upload_file()`，`TianChat/chatpage.cpp` 的 `DownloadFileFinished()`，`TianChat/filebubble.h/.cpp`，`ResourceServer/LogicWorker.cpp`、`ResourceServer/FileWorker.cpp`、`ResourceServer/RedisMgr.cpp`，`ChatServer/LogicSystem.cpp::DealChatFileMsg()`，`ChatServer2/LogicSystem.cpp::RegisterCallBacks()`。
+- **考核结果**：本轮为静态审查，不新增“已掌握”标记；待用户按问题清单修改后重新复核。
+
+## 2026-08-05 文件上传完善记录
+
+- **已实施修改**：`ResourceServer/FileWorker.h` 的 `FileTask` 构造参数、`_total_size` 和 `_trans_size` 已由 `int` 改为 `int64_t`，并显式包含 `<cstdint>`；这避免 ResourceServer 从 `std::stoll()` 取得的大小在任务入队时窄化。调用点仍可传入 `int` 或 `int64_t`，未改变协议字段。
+- **当前处理顺序**：优先修复客户端 `FileBubble::setDownloadFinish()` 参数不一致、1041 首块的图片/文件通知分流、普通文件续传 ID 和 ACK 状态收敛；ChatServer2 落后于 ChatServer1 的文件回调按用户决定暂缓；落库失败、输入校验、MD5 复核和 Redis 键隔离作为后续健壮性项。
+- **本轮使用的文件和函数**：`ResourceServer/FileWorker.h::FileTask`，并重新核验 `TianChat/filetcpmgr.cpp` 的 `ID_FILE_CHAT_UPLOAD_RSP` handler 与 `slot_continue_upload_file()`，以及 `TianChat/chatpage.cpp::DownloadFileFinished()`。
+- **考核结果**：本轮以实现完善为主，不新增“已掌握”标记。
+
+## 2026-08-05 后续核验
+
+- **已确认修复**：`TianChat/chatpage.cpp::DownloadFileFinished()` 的文件分支现在以单参数调用 `FileBubble::setDownloadFinish(file_data->_msg_info)`，与 `TianChat/filebubble.h/.cpp` 的声明和定义一致。
+- **仍需处理**：1041 首块图片/文件通知分流、图片和文件 ACK 的安全窗口递减、上传完成/失败状态闭环、空文件的最大序号与下载进度除零、失败回包到客户端 `Failed` 状态的最小闭环。
+- **本轮使用的文件和函数**：`TianChat/chatpage.cpp::DownloadFileFinished()`，`TianChat/filebubble.h/.cpp`，`TianChat/filetcpmgr.cpp` 的 ACK handler，`TianChat/global.h::MsgInfo`，`ResourceServer/FileWorker.cpp` 的 1041 handler。
+
+## 2026-08-05 首块分流与 ACK 复查
+
+- **已确认实现**：客户端图片/文件首块 JSON 分别发送 `resource_type = image/file`；`ResourceServer/LogicWorker.cpp` 已解析并作为最后一个构造参数传给 `FileTask`，`FileTask` 已保存 `_resource_type`。
+- **当前错误**：`ResourceServer/FileWorker.cpp` 的 1041 完成分支把通知函数写反：`file` 调用了 `NotifyChatImgMsg()`，`image` 调用了 `NotifyChatFileMsg()`；必须交换两处调用。图片和普通文件的普通上传 ACK 已改为先确认序号在 `_flighting_seqs` 再递减窗口，但图片续传 ACK 仍在解析前递减 `_cwnd_size`。客户端当前还未找到 `ID_FILE_CHAT_CONTINUE_UPLOAD_RSP` handler，文件续传请求的 1054 回包无法处理。
+- **本轮使用的文件和函数**：`TianChat/tcpmgr.cpp` 两个首块构造位置，`ResourceServer/LogicWorker.cpp` 的 `ID_FILE_INFO_SYNC_REQ` handler，`ResourceServer/FileWorker.cpp` 的 1041 handler，`TianChat/filetcpmgr.cpp` 的图片/文件普通上传 ACK 及图片续传 ACK。
+
+## 2026-08-05 本地资源路径
+
+- **已核验**：`FileTcpMgr::CopyFile(src_path, dst_path, dst_dir)` 在上传完成 ACK 路径中，将用户最初选择的任意本地文件路径复制到应用的聊天历史资源目录 `AppDataLocation/user/<uid>/chatimg/<sender>/<unique_name>`；它不是从 ResourceServer 下载。接收端下载则直接按 `MsgInfo::_text_or_url + "/" + name` 打开本地目标文件并以写入/追加方式落盘，不经过 `CopyFile`：`TianChat/filetcpmgr.cpp::CopyFile()`、文件下载 handler。

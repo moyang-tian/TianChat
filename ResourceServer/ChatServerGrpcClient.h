@@ -15,6 +15,8 @@ using grpc::ClientContext;
 using message::ChatService;
 using message::NotifyChatImgReq;
 using message::NotifyChatImgRsp;
+using message::NotifyChatFileReq;
+using message::NotifyChatFileRsp;
 
 class ChatServerConPool {
 public:
@@ -86,6 +88,8 @@ public:
 
 	}
 	NotifyChatImgRsp NotifyChatImgMsg(int message_id, std::string chatserver);
+
+	NotifyChatFileRsp NotifyChatFileMsg(int message_id, std::string chatserver);
 private:
 	ChatServerGrpcClient();
 	//sever_ip到连接池的映射,  <chatserver1,std::unique_ptr<ChatServerConPool>>

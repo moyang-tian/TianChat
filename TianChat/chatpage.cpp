@@ -5,6 +5,7 @@
 #include "ChatItemBase.h"
 #include "TextBubble.h"
 #include "PictureBubble.h"
+#include "filebubble.h"
 #include "applyfrienditem.h"
 #include "usermgr.h"
 #include <QJsonArray>
@@ -87,6 +88,17 @@ void ChatPage::AppendChatMsg(std::shared_ptr<ChatDataBase> msg, bool rsp)
                 this, &ChatPage::on_clicked_paused);
             connect(dynamic_cast<PictureBubble*>(pBubble), &PictureBubble::resumeRequested,
                 this, &ChatPage::on_clicked_resume);
+        }else if(msg->GetMsgType()==ChatMsgType::FILE){
+            auto img_msg = dynamic_pointer_cast<FileChatData>(msg);
+            auto file_bubble =  new FileBubble(img_msg->_msg_info->_preview_pix, role, img_msg->_msg_info->_total_size);
+            file_bubble->setMsgInfo(img_msg->_msg_info);
+            pBubble = file_bubble;
+
+            //连接暂停和恢复信号
+            connect(dynamic_cast<FileBubble*>(pBubble), &FileBubble::pauseRequested,
+                    this, &ChatPage::on_clicked_paused);
+            connect(dynamic_cast<FileBubble*>(pBubble), &FileBubble::resumeRequested,
+                    this, &ChatPage::on_clicked_resume);
         }
      
         pChatItem->setWidget(pBubble);
@@ -160,6 +172,17 @@ void ChatPage::AppendChatMsg(std::shared_ptr<ChatDataBase> msg, bool rsp)
                 this, &ChatPage::on_clicked_paused);
             connect(dynamic_cast<PictureBubble*>(pBubble), &PictureBubble::resumeRequested,
                 this, &ChatPage::on_clicked_resume);
+        }else if(msg->GetMsgType() == ChatMsgType::FILE) {
+            auto file_msg = dynamic_pointer_cast<FileChatData>(msg);
+            auto file_bubble = new FileBubble(file_msg->_msg_info->_preview_pix, role, file_msg->_msg_info->_total_size);
+            file_bubble->setMsgInfo(file_msg->_msg_info);
+            pBubble = file_bubble;
+
+            //连接暂停和恢复信号
+            connect(dynamic_cast<FileBubble*>(pBubble), &FileBubble::pauseRequested,
+                    this, &ChatPage::on_clicked_paused);
+            connect(dynamic_cast<FileBubble*>(pBubble), &FileBubble::resumeRequested,
+                    this, &ChatPage::on_clicked_resume);
         }
         pChatItem->setWidget(pBubble);
         auto status = msg->GetStatus();
@@ -198,6 +221,17 @@ void ChatPage::AppendOtherMsg(std::shared_ptr<ChatDataBase> msg) {
                 this, &ChatPage::on_clicked_paused);
             connect(dynamic_cast<PictureBubble*>(pBubble), &PictureBubble::resumeRequested,
                 this, &ChatPage::on_clicked_resume);
+        }
+        else if (msg->GetMsgType() == ChatMsgType::FILE) {
+            auto file_msg = dynamic_pointer_cast<FileChatData>(msg);
+            auto file_bubble = new FileBubble(file_msg->_msg_info->_preview_pix, role, file_msg->_msg_info->_total_size);
+            file_bubble->setMsgInfo(file_msg->_msg_info);
+            pBubble = file_bubble;
+            //连接暂停和恢复信号
+            connect(dynamic_cast<FileBubble*>(pBubble), &FileBubble::pauseRequested,
+                    this, &ChatPage::on_clicked_paused);
+            connect(dynamic_cast<FileBubble*>(pBubble), &FileBubble::resumeRequested,
+                    this, &ChatPage::on_clicked_resume);
         }
 
         pChatItem->setWidget(pBubble);
@@ -265,6 +299,17 @@ void ChatPage::AppendOtherMsg(std::shared_ptr<ChatDataBase> msg) {
             connect(dynamic_cast<PictureBubble*>(pBubble), &PictureBubble::resumeRequested,
                 this, &ChatPage::on_clicked_resume);
         }
+        else if (msg->GetMsgType() == ChatMsgType::FILE) {
+            auto file_msg = dynamic_pointer_cast<FileChatData>(msg);
+            auto file_bubble = new FileBubble(file_msg->_msg_info->_preview_pix, role, file_msg->_msg_info->_total_size);
+            file_bubble->setMsgInfo(file_msg->_msg_info);
+            pBubble = file_bubble;
+            //连接暂停和恢复信号
+            connect(dynamic_cast<FileBubble*>(pBubble), &FileBubble::pauseRequested,
+                    this, &ChatPage::on_clicked_paused);
+            connect(dynamic_cast<FileBubble*>(pBubble), &FileBubble::resumeRequested,
+                    this, &ChatPage::on_clicked_resume);
+        }
         pChatItem->setWidget(pBubble);
         auto status = msg->GetStatus();
         pChatItem->setStatus(status);
@@ -331,6 +376,22 @@ void ChatPage::UpdateImgChatStatus(std::shared_ptr<ImgChatData> msg) {
     pic_bubble->setMsgInfo(msg->_msg_info);
 }
 
+void ChatPage::UpdateFileChatStatus(std::shared_ptr<FileChatData> msg) {
+    auto iter = _unrsp_item_map.find(msg->GetUniqueId());
+    //没找到则直接返回
+    if (iter == _unrsp_item_map.end()) {
+        return;
+    }
+
+    iter.value()->setStatus(msg->GetStatus());
+    _base_item_map[msg->GetMsgId()] = iter.value();
+    _unrsp_item_map.erase(iter);
+
+    auto bubble = _base_item_map[msg->GetMsgId()]->getBubble();
+    FileBubble* file_bubble = dynamic_cast<FileBubble*>(bubble);
+    file_bubble->setMsgInfo(msg->_msg_info);
+}
+
 void ChatPage::UpdateFileProgress(std::shared_ptr<MsgInfo> msg_info) {
     auto iter = _base_item_map.find(msg_info->_msg_id);
     if (iter == _base_item_map.end()) {
@@ -342,27 +403,67 @@ void ChatPage::UpdateFileProgress(std::shared_ptr<MsgInfo> msg_info) {
         PictureBubble*  pic_bubble = dynamic_cast<PictureBubble*>(bubble);
         pic_bubble->setProgress(msg_info->_rsp_size, msg_info->_total_size);
     }
+
+    if (msg_info->_msg_type == MsgType::FILE_MSG) {
+        auto bubble = iter.value()->getBubble();
+        FileBubble*  file_bubble = dynamic_cast<FileBubble*>(bubble);
+        file_bubble->setProgress(msg_info->_rsp_size, msg_info->_total_size);
+    }
     
 }
 
 void ChatPage::DownloadFileFinished(std::shared_ptr<MsgInfo> msg_info, QString file_path) {
+    if (msg_info == nullptr) {
+        return;
+    }
+
     auto iter = _base_item_map.find(msg_info->_msg_id);
     if (iter == _base_item_map.end()) {
         return;
     }
 
     if (msg_info->_msg_type == MsgType::IMG_MSG) {
-        auto bubble = iter.value()->getBubble();
-        PictureBubble* pic_bubble = dynamic_cast<PictureBubble*>(bubble);
-        pic_bubble->setDownloadFinish(msg_info, file_path);
         auto chat_data_base = _chat_data->GetChatDataBase(msg_info->_msg_id);
-        if (chat_data_base == nullptr) {
+        auto img_data = std::dynamic_pointer_cast<ImgChatData>(chat_data_base);
+        if (img_data == nullptr) {
             return;
         }
-        auto img_data = dynamic_pointer_cast<ImgChatData>(chat_data_base);
-        img_data->_msg_info->_preview_pix =  QPixmap(file_path);
-        img_data->_msg_info->_transfer_state = TransferState::Completed;   
+
+        img_data->_msg_info->_preview_pix = QPixmap(file_path);
+        img_data->_msg_info->_transfer_state = TransferState::Completed;
         img_data->_msg_info->_current_size = img_data->_msg_info->_total_size;
+
+        auto bubble = iter.value()->getBubble();
+        auto pic_bubble = dynamic_cast<PictureBubble*>(bubble);
+        if (pic_bubble == nullptr) {
+            return;
+        }
+
+        pic_bubble->setDownloadFinish(img_data->_msg_info, file_path);
+    }
+
+    if (msg_info->_msg_type == MsgType::FILE_MSG) {
+        auto chat_data_base = _chat_data->GetChatDataBase(msg_info->_msg_id);
+        auto file_data = std::dynamic_pointer_cast<FileChatData>(chat_data_base);
+        if (file_data == nullptr) {
+            return;
+        }
+
+        QFileIconProvider provider;
+        QFileInfo file_info(file_path);
+
+        file_data->_msg_info->_preview_pix =
+            provider.icon(file_info).pixmap(40, 40);
+        file_data->_msg_info->_transfer_state = TransferState::Completed;
+        file_data->_msg_info->_current_size = file_data->_msg_info->_total_size;
+
+        auto bubble = iter.value()->getBubble();
+        auto file_bubble = dynamic_cast<FileBubble*>(bubble);
+        if (file_bubble == nullptr) {
+            return;
+        }
+
+        file_bubble->setDownloadFinish(file_data->_msg_info);
     }
 }
 
@@ -528,7 +629,49 @@ void ChatPage::on_send_btn_clicked() {
         }
         else if (type == MsgType::FILE_MSG)
         {
+            //将之前缓存的文本发送过去
+            if (txt_size) {
+                textObj["fromuid"] = user_info->_uid;
+                textObj["touid"] = _chat_data->GetOtherId();
+                textObj["thread_id"] = thread_id;
+                textObj["text_array"] = textArray;
+                QJsonDocument doc(textObj);
+                QByteArray jsonData = doc.toJson(QJsonDocument::Compact);
+                //发送并清空之前累计的文本列表
+                txt_size = 0;
+                textArray = QJsonArray();
+                textObj = QJsonObject();
+                //发送tcp请求给chat server
+                emit TcpMgr::GetInstance()->sig_send_data(ReqId::ID_TEXT_CHAT_MSG_REQ, jsonData);
+            }
 
+            pBubble = new FileBubble(msgList[i]->_preview_pix, role, msgList[i]->_total_size);
+            //需要组织成文件发送，具体参考头像上传
+            auto file_msg = std::make_shared<FileChatData>(msgList[i],uuidString, thread_id, ChatFormType::PRIVATE,
+                                                         ChatMsgType::FILE, user_info->_uid, 0);
+            //将未回复的消息加入到未回复列表中，以便后续处理
+            _chat_data->AppendUnRspMsg(uuidString, file_msg);
+            textObj["fromuid"] = user_info->_uid;
+            textObj["touid"] = _chat_data->GetOtherId();
+            textObj["thread_id"] = thread_id;
+            textObj["md5"] = msgList[i]->_md5;
+            textObj["name"] = msgList[i]->_unique_name;
+            textObj["token"] = UserMgr::GetInstance()->GetToken();
+            textObj["unique_id"] = uuidString;
+            textObj["text_or_url"] = msgList[i]->_text_or_url;
+
+            //文件信息加入管理
+            UserMgr::GetInstance()->AddTransFile(msgList[i]->_unique_name, msgList[i]);
+            QJsonDocument doc(textObj);
+            QByteArray jsonData = doc.toJson(QJsonDocument::Compact);
+            //发送tcp请求给chat server
+            emit TcpMgr::GetInstance()->sig_send_data(ReqId::ID_FILE_CHAT_MSG_REQ, jsonData);
+            //链接暂停信号
+            connect(dynamic_cast<FileBubble*>(pBubble), &FileBubble::pauseRequested,
+                    this, &ChatPage::on_clicked_paused);
+            //链接恢复信号
+            connect(dynamic_cast<FileBubble*>(pBubble), &FileBubble::resumeRequested,
+                    this, &ChatPage::on_clicked_resume);
         }
         //发送消息
         if (pBubble != nullptr)

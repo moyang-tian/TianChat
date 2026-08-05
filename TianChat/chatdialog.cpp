@@ -153,6 +153,9 @@ ChatDialog::ChatDialog(QWidget* parent) :
 	connect(TcpMgr::GetInstance().get(), &TcpMgr::sig_img_chat_msg,
 		this, &ChatDialog::slot_img_chat_msg);
 
+    connect(TcpMgr::GetInstance().get(), &TcpMgr::sig_file_chat_msg,
+            this, &ChatDialog::slot_file_chat_msg);
+
 	_timer = new QTimer(this);
 	connect(_timer, &QTimer::timeout, this, [this]() {
 		auto user_info = UserMgr::GetInstance()->GetUserInfo();
@@ -178,8 +181,10 @@ ChatDialog::ChatDialog(QWidget* parent) :
 
 	connect(TcpMgr::GetInstance().get(), &TcpMgr::sig_chat_msg_rsp, this, &ChatDialog::slot_add_chat_msg);
 
-	//连接tcp返回的图片聊天信息回复
+    //连接tcp返回的文件聊天信息回复
 	connect(TcpMgr::GetInstance().get(), &TcpMgr::sig_chat_img_rsp, this, &ChatDialog::slot_add_img_msg);
+    //连接tcp返回的图片聊天信息回复
+    connect(TcpMgr::GetInstance().get(), &TcpMgr::sig_chat_file_rsp, this, &ChatDialog::slot_add_file_msg);
 	//重置label icon
 	connect(FileTcpMgr::GetInstance().get(), &FileTcpMgr::sig_reset_label_icon, this, &ChatDialog::slot_reset_icon);
 	//接收tcp返回的上传进度信息
@@ -308,6 +313,18 @@ void ChatDialog::slot_img_chat_msg(std::shared_ptr<ImgChatData> imgchat) {
 	}
 
 	ui->chat_page->AppendOtherMsg(imgchat);
+}
+
+void ChatDialog::slot_file_chat_msg(std::shared_ptr<FileChatData> filechat) {
+    //更新数据
+    auto thread_id = filechat->GetThreadId();
+    auto thread_data = UserMgr::GetInstance()->GetChatThreadByThreadId(thread_id);
+    thread_data->AddMsg(filechat);
+    if (_cur_chat_thread_id != thread_id) {
+        return;
+    }
+
+    ui->chat_page->AppendOtherMsg(filechat);
 }
 
 
@@ -518,6 +535,21 @@ void ChatDialog::slot_add_img_msg(int thread_id, std::shared_ptr<ImgChatData> im
 
 	//更新聊天界面信息
 	ui->chat_page->UpdateImgChatStatus(img_msg);
+}
+
+void ChatDialog::slot_add_file_msg(int thread_id, std::shared_ptr<FileChatData> file_msg){
+    auto chat_data = UserMgr::GetInstance()->GetChatThreadByThreadId(thread_id);
+    if (chat_data == nullptr) {
+        return;
+    }
+    chat_data->MoveMsg(file_msg);
+
+    if (_cur_chat_thread_id != thread_id) {
+        return;
+    }
+
+    //更新聊天界面信息
+    ui->chat_page->UpdateFileChatStatus(file_msg);
 }
 
 void ChatDialog::slot_reset_icon(QString path) {

@@ -37,6 +37,9 @@ private:
     void CreatePlaceholderImgMsgL(QString img_path_str, QString msg_content,
         int msg_id, int thread_id, int send_uid, int recv_id, int status, QString chat_time,
         std::vector<std::shared_ptr<ChatDataBase>>& chat_datas);
+    void CreatePlaceholderFileMsgL(QString file_path_str, QString msg_content,
+                                  int msg_id, int thread_id, int send_uid, int recv_id, int status, QString chat_time,
+                                  std::vector<std::shared_ptr<ChatDataBase>>& chat_datas);
     QTcpSocket _socket;
     QString _host;
     uint16_t _port;
@@ -83,7 +86,9 @@ signals:
 
     void sig_chat_msg_rsp(int thread_id, std::vector<std::shared_ptr<TextChatData>> msg_list);
     void sig_chat_img_rsp(int thread_id, std::shared_ptr<ImgChatData> msg_list);
+    void sig_chat_file_rsp(int thread_id, std::shared_ptr<FileChatData> msg_list);
     void sig_img_chat_msg(std::shared_ptr<ImgChatData> msg_list);
+    void sig_file_chat_msg(std::shared_ptr<FileChatData> msg_list);
 };
 
 #endif // TCPMGR_H

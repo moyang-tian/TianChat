@@ -20,6 +20,7 @@ public:
     void AppendChatMsg(std::shared_ptr<ChatDataBase> msg, bool rsp=true);
     void UpdateChatStatus(std::shared_ptr<ChatDataBase> msg);
     void UpdateImgChatStatus(std::shared_ptr<ImgChatData> img_msg);
+    void UpdateFileChatStatus(std::shared_ptr<FileChatData> file_msg);
     void SetSelfIcon(ChatItemBase* pChatItem, QString icon);
     void UpdateFileProgress(std::shared_ptr<MsgInfo> msg_info);
     void LoadHeadIcon(QString avatarPath, QLabel* icon_label, QString file_name, QString req_type);

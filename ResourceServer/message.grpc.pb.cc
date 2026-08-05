@@ -193,6 +193,7 @@ static const char* ChatService_method_names[] = {
   "/message.ChatService/NotifyTextChatMsg",
   "/message.ChatService/NotifyKickUser",
   "/message.ChatService/NotifyChatImgMsg",
+  "/message.ChatService/NotifyChatFileMsg",
 };
 
 std::unique_ptr< ChatService::Stub> ChatService::NewStub(const std::shared_ptr< ::grpc::ChannelInterface>& channel, const ::grpc::StubOptions& options) {
@@ -209,6 +210,7 @@ ChatService::Stub::Stub(const std::shared_ptr< ::grpc::ChannelInterface>& channe
   , rpcmethod_NotifyTextChatMsg_(ChatService_method_names[4], ::grpc::internal::RpcMethod::NORMAL_RPC, channel)
   , rpcmethod_NotifyKickUser_(ChatService_method_names[5], ::grpc::internal::RpcMethod::NORMAL_RPC, channel)
   , rpcmethod_NotifyChatImgMsg_(ChatService_method_names[6], ::grpc::internal::RpcMethod::NORMAL_RPC, channel)
+  , rpcmethod_NotifyChatFileMsg_(ChatService_method_names[7], ::grpc::internal::RpcMethod::NORMAL_RPC, channel)
   {}
 
 ::grpc::Status ChatService::Stub::NotifyAddFriend(::grpc::ClientContext* context, const ::message::AddFriendReq& request, ::message::AddFriendRsp* response) {
@@ -372,6 +374,29 @@ void ChatService::Stub::experimental_async::NotifyChatImgMsg(::grpc::ClientConte
   return result;
 }
 
+::grpc::Status ChatService::Stub::NotifyChatFileMsg(::grpc::ClientContext* context, const ::message::NotifyChatFileReq& request, ::message::NotifyChatFileRsp* response) {
+  return ::grpc::internal::BlockingUnaryCall< ::message::NotifyChatFileReq, ::message::NotifyChatFileRsp, ::grpc::protobuf::MessageLite, ::grpc::protobuf::MessageLite>(channel_.get(), rpcmethod_NotifyChatFileMsg_, context, request, response);
+}
+
+void ChatService::Stub::experimental_async::NotifyChatFileMsg(::grpc::ClientContext* context, const ::message::NotifyChatFileReq* request, ::message::NotifyChatFileRsp* response, std::function<void(::grpc::Status)> f) {
+  ::grpc::internal::CallbackUnaryCall< ::message::NotifyChatFileReq, ::message::NotifyChatFileRsp, ::grpc::protobuf::MessageLite, ::grpc::protobuf::MessageLite>(stub_->channel_.get(), stub_->rpcmethod_NotifyChatFileMsg_, context, request, response, std::move(f));
+}
+
+void ChatService::Stub::experimental_async::NotifyChatFileMsg(::grpc::ClientContext* context, const ::message::NotifyChatFileReq* request, ::message::NotifyChatFileRsp* response, ::grpc::experimental::ClientUnaryReactor* reactor) {
+  ::grpc::internal::ClientCallbackUnaryFactory::Create< ::grpc::protobuf::MessageLite, ::grpc::protobuf::MessageLite>(stub_->channel_.get(), stub_->rpcmethod_NotifyChatFileMsg_, context, request, response, reactor);
+}
+
+::grpc::ClientAsyncResponseReader< ::message::NotifyChatFileRsp>* ChatService::Stub::PrepareAsyncNotifyChatFileMsgRaw(::grpc::ClientContext* context, const ::message::NotifyChatFileReq& request, ::grpc::CompletionQueue* cq) {
+  return ::grpc::internal::ClientAsyncResponseReaderHelper::Create< ::message::NotifyChatFileRsp, ::message::NotifyChatFileReq, ::grpc::protobuf::MessageLite, ::grpc::protobuf::MessageLite>(channel_.get(), cq, rpcmethod_NotifyChatFileMsg_, context, request);
+}
+
+::grpc::ClientAsyncResponseReader< ::message::NotifyChatFileRsp>* ChatService::Stub::AsyncNotifyChatFileMsgRaw(::grpc::ClientContext* context, const ::message::NotifyChatFileReq& request, ::grpc::CompletionQueue* cq) {
+  auto* result =
+    this->PrepareAsyncNotifyChatFileMsgRaw(context, request, cq);
+  result->StartCall();
+  return result;
+}
+
 ChatService::Service::Service() {
   AddMethod(new ::grpc::internal::RpcServiceMethod(
       ChatService_method_names[0],
@@ -443,6 +468,16 @@ ChatService::Service::Service() {
              ::message::NotifyChatImgRsp* resp) {
                return service->NotifyChatImgMsg(ctx, req, resp);
              }, this)));
+  AddMethod(new ::grpc::internal::RpcServiceMethod(
+      ChatService_method_names[7],
+      ::grpc::internal::RpcMethod::NORMAL_RPC,
+      new ::grpc::internal::RpcMethodHandler< ChatService::Service, ::message::NotifyChatFileReq, ::message::NotifyChatFileRsp, ::grpc::protobuf::MessageLite, ::grpc::protobuf::MessageLite>(
+          [](ChatService::Service* service,
+             ::grpc::ServerContext* ctx,
+             const ::message::NotifyChatFileReq* req,
+             ::message::NotifyChatFileRsp* resp) {
+               return service->NotifyChatFileMsg(ctx, req, resp);
+             }, this)));
 }
 
 ChatService::Service::~Service() {
@@ -491,6 +526,13 @@ ChatService::Service::~Service() {
 }
 
 ::grpc::Status ChatService::Service::NotifyChatImgMsg(::grpc::ServerContext* context, const ::message::NotifyChatImgReq* request, ::message::NotifyChatImgRsp* response) {
+  (void) context;
+  (void) request;
+  (void) response;
+  return ::grpc::Status(::grpc::StatusCode::UNIMPLEMENTED, "");
+}
+
+::grpc::Status ChatService::Service::NotifyChatFileMsg(::grpc::ServerContext* context, const ::message::NotifyChatFileReq* request, ::message::NotifyChatFileRsp* response) {
   (void) context;
   (void) request;
   (void) response;

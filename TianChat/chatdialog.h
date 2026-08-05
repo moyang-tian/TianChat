@@ -74,6 +74,8 @@ public slots:
     void slot_item_clicked(QListWidgetItem *item);
     void slot_text_chat_msg(std::vector<std::shared_ptr<TextChatData>> msglists);
     void slot_img_chat_msg(std::shared_ptr<ImgChatData> imgchat);
+    void slot_file_chat_msg(std::shared_ptr<FileChatData> filechat);
+
     void slot_load_chat_thread(bool load_more, int last_thread_id,
         std::vector<std::shared_ptr<ChatThreadInfo>> chat_threads);
 
@@ -84,6 +86,7 @@ public slots:
 
     void slot_add_chat_msg(int thread_id, std::vector<std::shared_ptr<TextChatData>> msglists);
     void slot_add_img_msg(int thread_id, std::shared_ptr<ImgChatData> img_msg);
+    void slot_add_file_msg(int thread_id, std::shared_ptr<FileChatData> file_msg);
     void slot_reset_icon(QString path);
     void slot_update_upload_progress(std::shared_ptr<MsgInfo> msg_info);
     void slot_update_download_progress(std::shared_ptr<MsgInfo> msg_info);

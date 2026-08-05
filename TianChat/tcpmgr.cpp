@@ -5,6 +5,8 @@
 #include <QFile>
 #include <filetcpmgr.h>
 #include <QStandardPaths>
+#include <QFileInfo>
+#include <QFileIconProvider>
 
 TcpMgr::TcpMgr():_host(""),_port(0),_b_recv_pending(false),_message_id(0),_message_len(0),_bytes_sent(0),_pending(false)
 {
@@ -155,6 +157,7 @@ void TcpMgr::registerMetaType() {
     qRegisterMetaType<std::shared_ptr<ChatThreadData>>("std::shared_ptr<ChatThreadData>");
     qRegisterMetaType<ReqId>("ReqId");
     qRegisterMetaType<std::shared_ptr<ImgChatData>>("std::shared_ptr<ImgChatData>");
+    qRegisterMetaType<std::shared_ptr<FileChatData>>("std::shared_ptr<FileChatData>");
     qRegisterMetaType<std::vector<std::shared_ptr<ChatDataBase>>>("std::vector<std::shared_ptr<ChatDataBase>>");
 }
 
@@ -575,7 +578,7 @@ void TcpMgr::initHandlers()
 
     });
 
-    _handlers.insert(ID_HEARTBEAT_RSP,[this](ReqId id, int len, QByteArray data){
+    _handlers.insert(ID_HEART_BEAT_RSP,[this](ReqId id, int len, QByteArray data){
         Q_UNUSED(len);
         qDebug() << "handle id is " << id << " data is " << data;
         // 将QByteArray转换为QJsonDocument
@@ -786,7 +789,58 @@ void TcpMgr::initHandlers()
                     ChatMsgType::PIC, send_uid, status, chat_time);
                 chat_datas.push_back(chat_data);
                 continue;
-            }          
+            }
+
+            if (msg_type == int(ChatMsgType::FILE)) {
+                auto uid = UserMgr::GetInstance()->GetUid();
+                QString storageDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+                QString file_path_str = storageDir + "/user/" + QString::number(uid) + "/chatimg/" + QString::number(send_uid);
+                QString file_path = file_path_str + "/" + msg_content;
+                //文件不存在，则创建空白图片占位，同时组织数据准备发送
+                if (QFile::exists(file_path) == false) {
+
+                    CreatePlaceholderFileMsgL(file_path_str, msg_content,
+                                             msg_id, thread_id, send_uid, recv_id, status, chat_time,
+                                             chat_datas);
+                    continue;
+                }
+                //如果文件存在
+                //如果文件存在则直接构建MsgInfo
+                // 获取文件大小
+                QFileInfo fileInfo(file_path);
+                qint64 file_size = fileInfo.size();
+                //从文件路径加载QPixmap
+
+                QFileIconProvider iconProvider;
+                QIcon icon = iconProvider.icon(fileInfo);
+
+                // 转成 pixmap，用于 QLabel / QListWidgetItem 等显示
+                QPixmap pixmap = icon.pixmap(64, 64);
+                //如果图片加载失败，也是创建占位符，然后组织发送
+                if (pixmap.isNull()) {
+                    CreatePlaceholderFileMsgL(file_path_str, msg_content,
+                                             msg_id, thread_id, send_uid, recv_id, status, chat_time,
+                                             chat_datas);
+                    continue;
+                }
+
+                //说明图片加载正确，构建真实图片
+                auto  file_info = std::make_shared<MsgInfo>(MsgType::FILE_MSG, file_path_str,
+                                                           pixmap, msg_content, file_size, "");
+                file_info->_msg_id = msg_id;
+                file_info->_sender = send_uid;
+                file_info->_receiver = recv_id;
+                file_info->_thread_id = thread_id;
+                //设置文件传输的类型
+                file_info->_transfer_type = TransferType::Download;
+                //设置文件传输状态
+                file_info->_transfer_state = TransferState::None;
+                //放入chat_datas列表
+                auto chat_data = std::make_shared<FileChatData>(file_info,"", thread_id, ChatFormType::PRIVATE,
+                                                               ChatMsgType::FILE, send_uid, status, chat_time);
+                chat_datas.push_back(chat_data);
+                continue;
+            }
         }
 
         //发送信号通知界面
@@ -887,6 +941,7 @@ void TcpMgr::initHandlers()
         file_obj["message_id"] = msg_id;
         file_obj["receiver"] = receiver;
         file_obj["sender"] = sender;
+        file_obj["resource_type"]="image";
 
         if (buffer.size() + (file_info->_seq - 1) * MAX_FILE_LEN >= file_info->_total_size) {
             file_obj["last"] = 1;
@@ -903,6 +958,118 @@ void TcpMgr::initHandlers()
         FileTcpMgr::GetInstance()->SendData(ReqId::ID_FILE_INFO_SYNC_REQ, fileData);
 
         });
+
+    _handlers.insert(ID_FILE_CHAT_MSG_RSP, [this](ReqId id, int len, QByteArray data) {
+        Q_UNUSED(len);
+        qDebug() << "handle id is " << id << " data is " << data;
+        // 将QByteArray转换为QJsonDocument
+        QJsonDocument jsonDoc = QJsonDocument::fromJson(data);
+
+        // 检查转换是否成功
+        if (jsonDoc.isNull()) {
+            qDebug() << "Failed to create QJsonDocument.";
+            return;
+        }
+
+        QJsonObject jsonObj = jsonDoc.object();
+
+        if (!jsonObj.contains("error")) {
+            int err = ErrorCodes::ERR_JSON;
+            qDebug() << "parse create private chat json parse failed " << err;
+            return;
+        }
+
+        int err = jsonObj["error"].toInt();
+        if (err != ErrorCodes::SUCCESS) {
+            qDebug() << "get create private chat failed, error is " << err;
+            return;
+        }
+
+        qDebug() << "Receive create private chat rsp Success";
+
+        //收到消息后转发给页面
+        auto thread_id = jsonObj["thread_id"].toInt();
+        auto unique_id = jsonObj["unique_id"].toString();
+        auto unique_name = jsonObj["unique_name"].toString();
+
+        auto sender = jsonObj["fromuid"].toInt();
+        auto msg_id = jsonObj["message_id"].toInt();
+        QString chat_time = jsonObj["chat_time"].toString();
+        int status = jsonObj["status"].toInt();
+        auto text_or_url = jsonObj["text_or_url"].toString();
+        auto receiver = jsonObj["touid"].toInt();
+
+        auto file_info = UserMgr::GetInstance()->GetTransFileByName(unique_name);
+        //如果未找到文件对应的信息则返回
+        if (!file_info) {
+            return;
+        }
+        //设置消息id和会话id
+        file_info->_msg_id = msg_id;
+        file_info->_thread_id = thread_id;
+        //设置发送者和接收者
+        file_info->_sender = sender;
+        file_info->_receiver = receiver;
+        //设置文件传输的类型
+        file_info->_transfer_type = TransferType::Upload;
+        //设置文件传输状态
+        file_info->_transfer_state = TransferState::Uploading;
+
+        auto chat_data = std::make_shared<FileChatData>(file_info, unique_id, thread_id, ChatFormType::PRIVATE,
+                                                       ChatMsgType::FILE, sender, status, chat_time);
+
+        //更新msg_id,因为最开始构造的chat_dat中ImgChatData的msg_id为空
+        chat_data->SetMsgId(msg_id);
+
+        //发送信号通知界面
+        emit sig_chat_file_rsp(thread_id, chat_data);
+
+        //管理消息，添加序列号到正在发送集合
+        file_info->_flighting_seqs.insert(file_info->_seq);
+
+        //发送消息
+        QFile file(file_info->_text_or_url);
+        if (!file.open(QIODevice::ReadOnly)) {
+            qWarning() << "Could not open file:" << file.errorString();
+            return;
+        }
+
+        file.seek(file_info->_current_size);
+        auto buffer = file.read(MAX_FILE_LEN);
+        qDebug() << "buffer is " << buffer;
+        //将文件内容转换为base64编码
+        QString base64Data = buffer.toBase64();
+        QJsonObject file_obj;
+        file_obj["name"] = file_info->_unique_name;
+        file_obj["unique_id"] = unique_id;
+        file_obj["seq"] = file_info->_seq;
+        file_info->_current_size = buffer.size() + (file_info->_seq - 1) * MAX_FILE_LEN;
+        file_obj["trans_size"] = QString::number(file_info->_current_size);
+        file_obj["total_size"] = QString::number(file_info->_total_size);
+        file_obj["token"] = UserMgr::GetInstance()->GetToken();
+        file_obj["md5"] = file_info->_md5;
+        file_obj["uid"] = UserMgr::GetInstance()->GetUid();
+        file_obj["data"] = base64Data;
+        file_obj["message_id"] = msg_id;
+        file_obj["receiver"] = receiver;
+        file_obj["sender"] = sender;
+        file_obj["resource_type"]="file";
+
+        if (buffer.size() + (file_info->_seq - 1) * MAX_FILE_LEN >= file_info->_total_size) {
+            file_obj["last"] = 1;
+        }
+        else {
+            file_obj["last"] = 0;
+        }
+
+        //发送文件  todo 留作以后收到服务器返回消息后再发送
+        QJsonDocument doc_file(file_obj);
+        QByteArray fileData = doc_file.toJson(QJsonDocument::Compact);
+
+        //发送消息给ResourceServer
+        FileTcpMgr::GetInstance()->SendData(ReqId::ID_FILE_INFO_SYNC_REQ, fileData);
+
+    });
 
     
      _handlers.insert(ID_NOTIFY_IMG_CHAT_MSG_REQ, [this](ReqId id, int len, QByteArray data) {
@@ -979,6 +1146,81 @@ void TcpMgr::initHandlers()
          auto send_data = doc.toJson();
          FileTcpMgr::GetInstance()->SendData(ID_IMG_CHAT_DOWN_REQ, send_data);
      });
+
+    _handlers.insert(ID_NOTIFY_FILE_CHAT_MSG_REQ, [this](ReqId id, int len, QByteArray data) {
+        Q_UNUSED(len);
+        qDebug() << "handle id is " << id << " data is " << data;
+        // 将QByteArray转换为QJsonDocument
+        QJsonDocument jsonDoc = QJsonDocument::fromJson(data);
+
+        // 检查转换是否成功
+        if (jsonDoc.isNull()) {
+            qDebug() << "Failed to create QJsonDocument.";
+            return;
+        }
+
+        QJsonObject jsonObj = jsonDoc.object();
+        qDebug() << "receive notify img chat msg req success" ;
+
+
+        //收到消息后转发给页面
+        auto thread_id = jsonObj["thread_id"].toInt();
+        auto sender_id = jsonObj["sender_id"].toInt();
+        auto message_id = jsonObj["message_id"].toInt();
+        auto receiver_id = jsonObj["receiver_id"].toInt();
+        auto img_name = jsonObj["img_name"].toString();
+        auto total_size_str = jsonObj["total_size"].toString();
+        auto total_size = total_size_str.toLongLong();
+        auto uid = UserMgr::GetInstance()->GetUid();
+        //客户端存储聊天记录，按照如下格式存储C:\Users\secon\AppData\Roaming\llfcchat\chatimg\uid, uid为对方uid
+        QString storageDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+        QString img_path_str = storageDir +"/user/"+ QString::number(uid)+ "/chatimg/" + QString::number(sender_id);
+        auto file_info = UserMgr::GetInstance()->GetTransFileByName(img_name);
+        //正常情况是找不到的，所以这里初始化一个文件信息放入UserMgr中管理
+        if (!file_info) {
+            //预览图先默认空白，md5为空
+            file_info = std::make_shared<MsgInfo>(MsgType::FILE_MSG, img_path_str, CreateLoadingPlaceholder(200, 200), img_name, total_size, "");
+            UserMgr::GetInstance()->AddTransFile(img_name, file_info);
+        }
+
+        file_info->_msg_id = message_id;
+        file_info->_sender = sender_id;
+        file_info->_receiver = receiver_id;
+        file_info->_thread_id = thread_id;
+        //设置文件传输的类型
+        file_info->_transfer_type = TransferType::Download;
+        //设置文件传输状态
+        file_info->_transfer_state = TransferState::Downloading;
+
+        auto file_chat_data_ptr = std::make_shared<FileChatData>(file_info, "",
+                                                               thread_id, ChatFormType::PRIVATE, ChatMsgType::FILE,
+                                                               sender_id, MsgStatus::READED);
+
+        //发送给界面显示
+        emit sig_file_chat_msg(file_chat_data_ptr);
+
+        //组织请求，准备下载
+        QJsonObject jsonObj_send;
+        jsonObj_send["name"] = img_name;
+        jsonObj_send["seq"] = file_info->_seq;
+        jsonObj_send["trans_size"] = "0";
+        jsonObj_send["total_size"] = QString::number(file_info->_total_size);
+        jsonObj_send["token"] = UserMgr::GetInstance()->GetToken();
+        jsonObj_send["sender_id"] = sender_id;
+        jsonObj_send["receiver_id"] = receiver_id;
+        jsonObj_send["message_id"] = message_id;
+        jsonObj_send["uid"] = uid;
+        //客户端存储聊天记录，按照如下格式存储C:\Users\secon\AppData\Roaming\llfcchat\chatimg\uid, uid为对方uid
+        QDir chatimgDir(img_path_str);
+        jsonObj["client_path"] = img_path_str;
+        if (!chatimgDir.exists()) {
+            chatimgDir.mkpath(".");  // 创建当前路径
+        }
+
+        QJsonDocument doc(jsonObj_send);
+        auto send_data = doc.toJson();
+        FileTcpMgr::GetInstance()->SendData(ID_FILE_CHAT_DOWN_REQ, send_data);
+    });
     
 }
 
@@ -1010,6 +1252,36 @@ void TcpMgr::CreatePlaceholderImgMsgL(QString img_path_str, QString msg_content,
     auto send_data = doc.toJson();
     // 从服务器获取文件大小，然后请求下载
     FileTcpMgr::GetInstance()->SendData(ID_IMG_CHAT_DOWN_INFO_SYNC_REQ, send_data);
+}
+
+void TcpMgr::CreatePlaceholderFileMsgL(QString file_path_str, QString msg_content,
+                                      int msg_id, int thread_id, int send_uid, int recv_id, int status, QString chat_time,
+                                      std::vector<std::shared_ptr<ChatDataBase>> &chat_datas) {
+    //如果加载失败，则使用占位符使图片变为空白，并且md5为空
+    auto  file_info = std::make_shared<MsgInfo>(MsgType::FILE_MSG, file_path_str,
+                                               CreateLoadingPlaceholder(200, 200), msg_content, 0, "");
+    file_info->_msg_id = msg_id;
+    file_info->_sender = send_uid;
+    file_info->_receiver = recv_id;
+    file_info->_thread_id = thread_id;
+    //设置文件传输的类型
+    file_info->_transfer_type = TransferType::Download;
+    //设置文件传输状态
+    file_info->_transfer_state = TransferState::Downloading;
+    file_info->_rsp_size = file_info->_current_size;
+    //放入chat_datas列表
+    auto chat_data = std::make_shared<FileChatData>(file_info, "", thread_id, ChatFormType::PRIVATE,
+                                                   ChatMsgType::FILE, send_uid, status, chat_time);
+    chat_datas.push_back(chat_data);
+    //加入下载列表，并且发送下载请求
+    UserMgr::GetInstance()->AddTransFile(msg_content, file_info);
+
+    QJsonObject jsonObj_send;
+    jsonObj_send["message_id"] = file_info->_msg_id;
+    QJsonDocument doc(jsonObj_send);
+    auto send_data = doc.toJson();
+    // 从服务器获取文件大小，然后请求下载
+    FileTcpMgr::GetInstance()->SendData(ID_FILE_CHAT_DOWN_INFO_SYNC_REQ, send_data);
 }
 
 void TcpMgr::handleMsg(ReqId id, int len, QByteArray data)

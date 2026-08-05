@@ -48,6 +48,8 @@ public:
 	void RegisterServer(std::shared_ptr<CServer> pServer);
 	//接收Resource服务器端发送的图片聊天通知
 	virtual ::grpc::Status NotifyChatImgMsg(::grpc::ServerContext* context, const ::message::NotifyChatImgReq* request, ::message::NotifyChatImgRsp* response) override;
+
+	virtual ::grpc::Status NotifyChatFileMsg(::grpc::ServerContext* context, const ::message::NotifyChatFileReq* request, ::message::NotifyChatFileRsp* response) override;
 private:
 	std::shared_ptr<CServer> _p_server;
 };

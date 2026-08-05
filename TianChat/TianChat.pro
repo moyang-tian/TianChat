@@ -32,6 +32,7 @@ SOURCES += \
     conuseritem.cpp \
     customizeedit.cpp \
     customizetextedit.cpp \
+    filebubble.cpp \
     filetcpmgr.cpp \
     findfaildlg.cpp \
     findsuccessdlg.cpp \
@@ -85,6 +86,7 @@ HEADERS += \
     conuseritem.h \
     customizeedit.h \
     customizetextedit.h \
+    filebubble.h \
     filetcpmgr.h \
     findfaildlg.h \
     findsuccessdlg.h \

@@ -439,31 +439,33 @@ void FileTcpMgr::initHandlers()
 		QJsonObject recvObj = jsonDoc.object();
 		qDebug() << "data jsonobj is " << recvObj;
 
-		if (!recvObj.contains("error")) {
+		if (!recvObj.contains("error") ||
+			!recvObj.contains("name") ||
+			!recvObj.contains("seq")) {
 			int err = ErrorCodes::ERR_JSON;
 			qDebug() << "icon upload_failed, err is Json Parse Err" << err;
-			//todo ... 提示上传失败,将来可能断点重传等
-			//emit upload_failed();
+			return;
+		}
+
+		auto seq = recvObj["seq"].toInteger();
+		auto name = recvObj["name"].toString();
+		auto file_info = UserMgr::GetInstance()->GetTransFileByName(name);
+		if (!file_info) {
 			return;
 		}
 
 		int err = recvObj["error"].toInt();
 		if (err != ErrorCodes::SUCCESS) {
-			qDebug() << "Login Failed, err is " << err;
-			//emit upload_failed();
+			qDebug() << "file info sync failed, err is " << err;
+			file_info->_flighting_seqs.erase(seq);
+			file_info->_transfer_state = TransferState::Failed;
+			emit sig_update_upload_progress(file_info);
 			return;
 		}
 
 		//为了简单起见，先处理网络正常情况  
-		auto seq = recvObj["seq"].toInt();
-		auto name = recvObj["name"].toString();
 		auto receiver = recvObj["receiver"].toInt();
 		auto sender = recvObj["sender"].toInt();
-
-		auto file_info = UserMgr::GetInstance()->GetTransFileByName(name);
-		if (!file_info) {
-			return;
-		}
 
 		//根据seq从未接收集合移动到已接收集合中
 		file_info->_flighting_seqs.erase(seq);
@@ -488,6 +490,7 @@ void FileTcpMgr::initHandlers()
 			auto destPath = img_path_str + '/' + file_info->_unique_name;
 
 			CopyFile(file_info->_text_or_url,destPath, img_path_str);
+			file_info->_transfer_state = TransferState::Completed;
 			//通知界面显示
 			emit sig_update_upload_progress(file_info);
 			UserMgr::GetInstance()->RmvTransFileByName(name);
@@ -496,7 +499,7 @@ void FileTcpMgr::initHandlers()
 			if (free_file == nullptr) {
 				return;
 			}
-			BatchSend(free_file,sender,receiver);
+            BatchSend(free_file,free_file->_sender,free_file->_receiver);
 			return;
 		}
 		//更新已经传输的文件大小
@@ -511,11 +514,10 @@ void FileTcpMgr::initHandlers()
 		});
 
 	_handlers.insert(ID_IMG_CHAT_UPLOAD_RSP, [this](ReqId id, int len, QByteArray data) {
-		Q_UNUSED(len);
-		qDebug() << "handle id is " << id;
+        Q_UNUSED(id);
+        Q_UNUSED(len);
 		// 将QByteArray转换为QJsonDocument
 		QJsonDocument jsonDoc = QJsonDocument::fromJson(data);
-		_cwnd_size--;
 		// 检查转换是否成功
 		if (jsonDoc.isNull()) {
 			qDebug() << "Failed to create QJsonDocument.";
@@ -525,35 +527,44 @@ void FileTcpMgr::initHandlers()
 		QJsonObject recvObj = jsonDoc.object();
 		qDebug() << "data jsonobj is " << recvObj;
 
-		if (!recvObj.contains("error")) {
-			int err = ErrorCodes::ERR_JSON;
-			qDebug() << "icon upload_failed, err is Json Parse Err" << err;
-			//todo ... 提示上传失败
-			//emit upload_failed();
-			return;
-		}
+        if (!recvObj.contains("error") ||
+            !recvObj.contains("name") ||
+            !recvObj.contains("seq")) {
+            qDebug() << "file upload rsp missing error, name, or seq";
+            return;
+        }
 
-		int err = recvObj["error"].toInt();
-		if (err != ErrorCodes::SUCCESS) {
-			qDebug() << "Login Failed, err is " << err;
-			//emit upload_failed();
-			return;
-		}
+        const int err = recvObj["error"].toInt();
+        const QString name = recvObj["name"].toString();
+        const qint64 seq = recvObj["seq"].toInteger();
 
-		auto name = recvObj["name"].toString();
 		auto file_info = UserMgr::GetInstance()->GetTransFileByName(name);
 		if (!file_info) {
 			return;
 		}
 
-		auto md5 = file_info->_md5;
-		auto seq = recvObj["seq"].toInt();
-		
-		auto receiver = recvObj["receiver"].toInt();
-		auto sender = recvObj["sender"].toInt();
+        // 只接受当前任务确实发出过的序号，重复 ACK 不重复释放窗口。
+        auto flight_iter = file_info->_flighting_seqs.find(seq);
+        if (flight_iter == file_info->_flighting_seqs.end()) {
+            return;
+        }
 
-		//根据seq从未接收集合移动到已接收集合中
-		file_info->_flighting_seqs.erase(seq);
+        file_info->_flighting_seqs.erase(flight_iter);
+        if (_cwnd_size > 0) {
+            --_cwnd_size;
+        }
+
+        // 服务端已对该块作出失败响应：释放窗口后结束当前任务。
+        if (err != ErrorCodes::SUCCESS) {
+            qDebug() << "file upload failed, error is" << err;
+            file_info->_transfer_state = TransferState::Failed;
+            emit sig_update_upload_progress(file_info);
+            return;
+        }
+
+        const int receiver = recvObj["receiver"].toInt();
+        const int sender = recvObj["sender"].toInt();
+
 		//将seq放入已收到集合中
 		file_info->_rsp_seqs.insert(seq);
 		//计算当前最后确认的序列号
@@ -565,28 +576,30 @@ void FileTcpMgr::initHandlers()
 
 		qDebug() << "recv : " << name << "file seq is " << seq;
 		//判断最大序列和最后确认序列号相等，说明收全了
-		if (file_info->_last_confirmed_seq == file_info->_max_seq) {
+        if (file_info->_last_confirmed_seq == file_info->_max_seq) {
+            const auto uid = UserMgr::GetInstance()->GetUid();
+            const QString storageDir =
+                QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+            const QString file_dir = storageDir + "/user/" +
+                                     QString::number(uid) + "/chatimg/" +
+                                     QString::number(file_info->_sender);
+            const QString dest_path = file_dir + "/" + file_info->_unique_name;
 
-			auto uid = UserMgr::GetInstance()->GetUid();
-			QString storageDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-			QString img_path_str = storageDir + "/user/" + QString::number(uid) + "/chatimg/" + QString::number(file_info->_sender);
-			auto destPath = img_path_str + '/' + file_info->_unique_name;
+            CopyFile(file_info->_text_or_url, dest_path, file_dir);
 
-			CopyFile(file_info->_text_or_url, destPath, img_path_str);
+            file_info->_rsp_size = file_info->_total_size;
+            file_info->_current_size = file_info->_total_size;
+            file_info->_transfer_state = TransferState::Completed;
+            emit sig_update_upload_progress(file_info);
 
-			//更新已经传输的文件大小
-			file_info->_rsp_size = file_info->_total_size;
-			//通知界面显示
-			emit sig_update_upload_progress(file_info);
-			UserMgr::GetInstance()->RmvTransFileByName(name);
-			//todo 此处添加发送其他待发送的文件
-			auto free_file = UserMgr::GetInstance()->GetFreeUploadFile();
-			if (free_file == nullptr) {
-				return;
-			}
-			BatchSend(free_file,sender,receiver);
-			return;
-		}
+            UserMgr::GetInstance()->RmvTransFileByName(name);
+
+            auto free_file = UserMgr::GetInstance()->GetFreeUploadFile();
+            if (free_file != nullptr) {
+                BatchSend(free_file, free_file->_sender, free_file->_receiver);
+            }
+            return;
+        }
 
 		//更新已经传输的文件大小
 		file_info->_rsp_size = (file_info->_last_confirmed_seq) * MAX_FILE_LEN;
@@ -599,12 +612,106 @@ void FileTcpMgr::initHandlers()
 		}
 		BatchSend(file_info,sender,receiver); });
 
+    _handlers.insert(ID_FILE_CHAT_UPLOAD_RSP, [this](ReqId id, int len, QByteArray data) {
+        Q_UNUSED(id);
+        Q_UNUSED(len);
+
+        QJsonDocument jsonDoc = QJsonDocument::fromJson(data);
+        if (jsonDoc.isNull()) {
+            qDebug() << "Failed to create QJsonDocument.";
+            return;
+        }
+
+        QJsonObject recvObj = jsonDoc.object();
+        qDebug() << "data jsonobj is" << recvObj;
+
+        // 无法定位任务的回包不能修改窗口或任务状态。
+        if (!recvObj.contains("error") ||
+            !recvObj.contains("name") ||
+            !recvObj.contains("seq")) {
+            qDebug() << "file upload rsp missing error, name, or seq";
+            return;
+        }
+
+        const int err = recvObj["error"].toInt();
+        const QString name = recvObj["name"].toString();
+        const qint64 seq = recvObj["seq"].toInteger();
+
+        auto file_info = UserMgr::GetInstance()->GetTransFileByName(name);
+        if (!file_info) {
+            return;
+        }
+
+        // 只接受当前任务确实发出过的序号，重复 ACK 不重复释放窗口。
+        auto flight_iter = file_info->_flighting_seqs.find(seq);
+        if (flight_iter == file_info->_flighting_seqs.end()) {
+            return;
+        }
+
+        file_info->_flighting_seqs.erase(flight_iter);
+        if (_cwnd_size > 0) {
+            --_cwnd_size;
+        }
+
+        // 服务端已对该块作出失败响应：释放窗口后结束当前任务。
+        if (err != ErrorCodes::SUCCESS) {
+            qDebug() << "file upload failed, error is" << err;
+            file_info->_transfer_state = TransferState::Failed;
+            emit sig_update_upload_progress(file_info);
+            return;
+        }
+
+        const int receiver = recvObj["receiver"].toInt();
+        const int sender = recvObj["sender"].toInt();
+
+        file_info->_rsp_seqs.insert(seq);
+        while (file_info->_rsp_seqs.count(file_info->_last_confirmed_seq + 1)) {
+            ++file_info->_last_confirmed_seq;
+        }
+
+        qDebug() << "recv:" << name << "file seq is" << seq;
+
+        if (file_info->_last_confirmed_seq == file_info->_max_seq) {
+            const auto uid = UserMgr::GetInstance()->GetUid();
+            const QString storageDir =
+                QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+            const QString file_dir = storageDir + "/user/" +
+                                     QString::number(uid) + "/chatimg/" +
+                                     QString::number(file_info->_sender);
+            const QString dest_path = file_dir + "/" + file_info->_unique_name;
+
+            CopyFile(file_info->_text_or_url, dest_path, file_dir);
+
+            file_info->_rsp_size = file_info->_total_size;
+            file_info->_current_size = file_info->_total_size;
+            file_info->_transfer_state = TransferState::Completed;
+            emit sig_update_upload_progress(file_info);
+
+            UserMgr::GetInstance()->RmvTransFileByName(name);
+
+            auto free_file = UserMgr::GetInstance()->GetFreeUploadFile();
+            if (free_file != nullptr) {
+                BatchSend(free_file, free_file->_sender, free_file->_receiver);
+            }
+            return;
+        }
+
+        file_info->_rsp_size =
+            file_info->_last_confirmed_seq * MAX_FILE_LEN;
+        emit sig_update_upload_progress(file_info);
+
+        if (!UserMgr::GetInstance()->TransFileIsUploading(name)) {
+            return;
+        }
+
+        BatchSend(file_info, sender, receiver);
+    });
+
 	_handlers.insert(ID_IMG_CHAT_CONTINUE_UPLOAD_RSP, [this](ReqId id, int len, QByteArray data) {
 		Q_UNUSED(len);
 		qDebug() << "handle id is " << id;
 		// 将QByteArray转换为QJsonDocument
 		QJsonDocument jsonDoc = QJsonDocument::fromJson(data);
-		_cwnd_size--;
 		// 检查转换是否成功
 		if (jsonDoc.isNull()) {
 			qDebug() << "Failed to create QJsonDocument.";
@@ -614,7 +721,9 @@ void FileTcpMgr::initHandlers()
 		QJsonObject recvObj = jsonDoc.object();
 		qDebug() << "data jsonobj is " << recvObj;
 
-		if (!recvObj.contains("error")) {
+        if (!recvObj.contains("error") ||
+            !recvObj.contains("name") ||
+            !recvObj.contains("seq")) {
 			int err = ErrorCodes::ERR_JSON;
 			qDebug() << "icon upload_failed, err is Json Parse Err" << err;
 			//todo ... 提示上传失败
@@ -622,56 +731,70 @@ void FileTcpMgr::initHandlers()
 			return;
 		}
 
-		int err = recvObj["error"].toInt();
-		if (err != ErrorCodes::SUCCESS) {
-			qDebug() << "Login Failed, err is " << err;
-			//emit upload_failed();
-			return;
-		}
+        const int err = recvObj["error"].toInt();
+        const QString name = recvObj["name"].toString();
+        const qint64 seq = recvObj["seq"].toInteger();
+        auto file_info = UserMgr::GetInstance()->GetTransFileByName(name);
+        if (!file_info) {
+            return;
+        }
 
-		auto name = recvObj["name"].toString();
-		auto file_info = UserMgr::GetInstance()->GetTransFileByName(name);
-		if (!file_info) {
-			return;
-		}
+        // 只接受当前任务确实发出过的序号，重复 ACK 不重复释放窗口。
+        auto flight_iter = file_info->_flighting_seqs.find(seq);
+        if (flight_iter == file_info->_flighting_seqs.end()) {
+            return;
+        }
 
-		auto md5 = file_info->_md5;
-		auto seq = recvObj["seq"].toInt();
-		//根据seq从未接收集合移动到已接收集合中
-		file_info->_flighting_seqs.erase(seq);
-		//将seq放入已收到集合中
-		file_info->_rsp_seqs.insert(seq);
-		//计算当前最后确认的序列号
-		while (file_info->_rsp_seqs.count(file_info->_last_confirmed_seq + 1)) {
-			++file_info->_last_confirmed_seq;
-		}
+        file_info->_flighting_seqs.erase(flight_iter);
+        if (_cwnd_size > 0) {
+            --_cwnd_size;
+        }
+
+        // 服务端已对该块作出失败响应：释放窗口后结束当前任务。
+        if (err != ErrorCodes::SUCCESS) {
+            qDebug() << "file upload failed, error is" << err;
+            file_info->_transfer_state = TransferState::Failed;
+            emit sig_update_upload_progress(file_info);
+            return;
+        }
+
+
+        const int receiver = recvObj["receiver"].toInt();
+        const int sender = recvObj["sender"].toInt();
+
+        file_info->_rsp_seqs.insert(seq);
+        while (file_info->_rsp_seqs.count(file_info->_last_confirmed_seq + 1)) {
+            ++file_info->_last_confirmed_seq;
+        }
 
 
 
 		qDebug() << "recv : " << name << "file seq is " << seq;
 		//判断最大序列和最后确认序列号相等，说明收全了
-		if (file_info->_last_confirmed_seq == file_info->_max_seq) {
+        if (file_info->_last_confirmed_seq == file_info->_max_seq) {
+            const auto uid = UserMgr::GetInstance()->GetUid();
+            const QString storageDir =
+                QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+            const QString file_dir = storageDir + "/user/" +
+                                     QString::number(uid) + "/chatimg/" +
+                                     QString::number(file_info->_sender);
+            const QString dest_path = file_dir + "/" + file_info->_unique_name;
 
-			auto uid = UserMgr::GetInstance()->GetUid();
-			QString storageDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-			QString img_path_str = storageDir + "/user/" + QString::number(uid) + "/chatimg/" + QString::number(file_info->_sender);
-			auto destPath = img_path_str + '/' + file_info->_unique_name;
+            CopyFile(file_info->_text_or_url, dest_path, file_dir);
 
-			CopyFile(file_info->_text_or_url, destPath, img_path_str);
+            file_info->_rsp_size = file_info->_total_size;
+            file_info->_current_size = file_info->_total_size;
+            file_info->_transfer_state = TransferState::Completed;
+            emit sig_update_upload_progress(file_info);
 
-			//更新已经传输的文件大小
-			file_info->_rsp_size = file_info->_total_size;
-			//通知界面显示
-			emit sig_update_upload_progress(file_info);
-			UserMgr::GetInstance()->RmvTransFileByName(name);
-			//todo 此处添加发送其他待发送的文件
-			auto free_file = UserMgr::GetInstance()->GetFreeUploadFile();
-			if (free_file == nullptr) {
-				return;
-			}
-			BatchSend(free_file, file_info->_sender, file_info->_receiver);
-			return;
-		}
+            UserMgr::GetInstance()->RmvTransFileByName(name);
+
+            auto free_file = UserMgr::GetInstance()->GetFreeUploadFile();
+            if (free_file != nullptr) {
+                BatchSend(free_file, free_file->_sender, free_file->_receiver);
+            }
+            return;
+        }
 
 		//更新已经传输的文件大小
 		file_info->_rsp_size = (file_info->_last_confirmed_seq) * MAX_FILE_LEN;
@@ -682,7 +805,107 @@ void FileTcpMgr::initHandlers()
 		if (!UserMgr::GetInstance()->TransFileIsUploading(name)) {
 			return;
 		}
-		BatchSend(file_info, file_info->_sender, file_info->_receiver); });
+        BatchSend(file_info, sender, receiver); });
+
+    _handlers.insert(ID_FILE_CHAT_CONTINUE_UPLOAD_RSP, [this](ReqId id, int len, QByteArray data) {
+        Q_UNUSED(len);
+        qDebug() << "handle id is " << id;
+        // 将QByteArray转换为QJsonDocument
+        QJsonDocument jsonDoc = QJsonDocument::fromJson(data);
+        // 检查转换是否成功
+        if (jsonDoc.isNull()) {
+            qDebug() << "Failed to create QJsonDocument.";
+            return;
+        }
+
+        QJsonObject recvObj = jsonDoc.object();
+        qDebug() << "data jsonobj is " << recvObj;
+
+        if (!recvObj.contains("error") ||
+            !recvObj.contains("name") ||
+            !recvObj.contains("seq")) {
+            int err = ErrorCodes::ERR_JSON;
+            qDebug() << "icon upload_failed, err is Json Parse Err" << err;
+            //todo ... 提示上传失败
+            //emit upload_failed();
+            return;
+        }
+
+        const int err = recvObj["error"].toInt();
+        const QString name = recvObj["name"].toString();
+        const qint64 seq = recvObj["seq"].toInteger();
+        auto file_info = UserMgr::GetInstance()->GetTransFileByName(name);
+        if (!file_info) {
+            return;
+        }
+
+        // 只接受当前任务确实发出过的序号，重复 ACK 不重复释放窗口。
+        auto flight_iter = file_info->_flighting_seqs.find(seq);
+        if (flight_iter == file_info->_flighting_seqs.end()) {
+            return;
+        }
+
+        file_info->_flighting_seqs.erase(flight_iter);
+        if (_cwnd_size > 0) {
+            --_cwnd_size;
+        }
+
+        // 服务端已对该块作出失败响应：释放窗口后结束当前任务。
+        if (err != ErrorCodes::SUCCESS) {
+            qDebug() << "file upload failed, error is" << err;
+            file_info->_transfer_state = TransferState::Failed;
+            emit sig_update_upload_progress(file_info);
+            return;
+        }
+
+
+        const int receiver = recvObj["receiver"].toInt();
+        const int sender = recvObj["sender"].toInt();
+
+        file_info->_rsp_seqs.insert(seq);
+        while (file_info->_rsp_seqs.count(file_info->_last_confirmed_seq + 1)) {
+            ++file_info->_last_confirmed_seq;
+        }
+
+
+
+        qDebug() << "recv : " << name << "file seq is " << seq;
+        //判断最大序列和最后确认序列号相等，说明收全了
+        if (file_info->_last_confirmed_seq == file_info->_max_seq) {
+            const auto uid = UserMgr::GetInstance()->GetUid();
+            const QString storageDir =
+                QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+            const QString file_dir = storageDir + "/user/" +
+                                     QString::number(uid) + "/chatimg/" +
+                                     QString::number(file_info->_sender);
+            const QString dest_path = file_dir + "/" + file_info->_unique_name;
+
+            CopyFile(file_info->_text_or_url, dest_path, file_dir);
+
+            file_info->_rsp_size = file_info->_total_size;
+            file_info->_current_size = file_info->_total_size;
+            file_info->_transfer_state = TransferState::Completed;
+            emit sig_update_upload_progress(file_info);
+
+            UserMgr::GetInstance()->RmvTransFileByName(name);
+
+            auto free_file = UserMgr::GetInstance()->GetFreeUploadFile();
+            if (free_file != nullptr) {
+                BatchSend(free_file, free_file->_sender, free_file->_receiver);
+            }
+            return;
+        }
+
+        //更新已经传输的文件大小
+        file_info->_rsp_size = (file_info->_last_confirmed_seq) * MAX_FILE_LEN;
+
+        //发送信号，更新图片上传进度
+        emit sig_update_upload_progress(file_info);
+        //如果传输状态不为上传，则直接返回。
+        if (!UserMgr::GetInstance()->TransFileIsUploading(name)) {
+            return;
+        }
+        BatchSend(file_info, sender, receiver); });
 
 	_handlers.insert(ID_IMG_CHAT_DOWN_RSP, [this](ReqId id, int len, QByteArray data) {
 		Q_UNUSED(len);
@@ -801,6 +1024,124 @@ void FileTcpMgr::initHandlers()
 			emit sig_update_download_progress(file_info);
 		}
 	});
+
+    _handlers.insert(ID_FILE_CHAT_DOWN_RSP, [this](ReqId id, int len, QByteArray data) {
+        Q_UNUSED(len);
+        qDebug() << "handle id is " << id << " data is " << data;
+        // 将QByteArray转换为QJsonDocument
+
+        QJsonDocument jsonDoc = QJsonDocument::fromJson(data);
+
+        // 检查转换是否成功
+        if (jsonDoc.isNull()) {
+            qDebug() << "Failed to create QJsonDocument.";
+            return;
+        }
+
+        QJsonObject jsonObj = jsonDoc.object();
+
+        if (!jsonObj.contains("error")) {
+            int err = ErrorCodes::ERR_JSON;
+            qDebug() << "parse create private chat json parse failed " << err;
+            return;
+        }
+
+        int err = jsonObj["error"].toInt();
+        if (err != ErrorCodes::SUCCESS) {
+            qDebug() << "get create private chat failed, error is " << err;
+            return;
+        }
+
+        qDebug() << "Receive download file info rsp success";
+
+        QString base64Data = jsonObj["data"].toString();
+        int seq = jsonObj["seq"].toInt();
+        bool is_last = jsonObj["is_last"].toBool();
+        QString total_size_str = jsonObj["total_size"].toString();
+        qint64  total_size = total_size_str.toLongLong(nullptr);
+        QString current_size_str = jsonObj["current_size"].toString();
+        qint64  current_size = current_size_str.toLongLong(nullptr);
+        QString name = jsonObj["name"].toString();
+
+        auto file_info = UserMgr::GetInstance()->GetTransFileByName(name);
+        if (file_info == nullptr) {
+            qDebug() << "file: " << name << " not found";
+            return;
+        }
+
+        file_info->_current_size = current_size;
+        file_info->_rsp_size = current_size;
+        file_info->_total_size = total_size;
+        auto clientPath = file_info->_text_or_url;
+
+        //Base64解码
+        QByteArray decodedData = QByteArray::fromBase64(base64Data.toUtf8());
+        auto file_path = clientPath + "/" + name;
+        QFile file(file_path);
+
+        // 根据 seq 决定打开模式
+        QIODevice::OpenMode mode;
+        if (seq == 1) {
+            // 第一个包，覆盖写入
+            mode = QIODevice::WriteOnly;
+        }
+        else {
+            // 后续包，追加写入
+            mode = QIODevice::WriteOnly | QIODevice::Append;
+        }
+
+        if (!file.open(mode)) {
+            qDebug() << "Failed to open file for writing:" << clientPath;
+            qDebug() << "Error:" << file.errorString();
+            return;
+        }
+
+
+        qint64 bytesWritten = file.write(decodedData);
+        if (bytesWritten != decodedData.size()) {
+            qDebug() << "Failed to write all data. Written:" << bytesWritten
+                     << "Expected:" << decodedData.size();
+        }
+
+        file.close();
+
+        qDebug() << "Successfully wrote" << bytesWritten << "bytes to file";
+        qDebug() << "Progress:" << current_size << "/" << total_size
+                 << "(" << (current_size * 100 / total_size) << "%)";
+
+        if (is_last) {
+            qDebug() << "File download completed:" << clientPath;
+            UserMgr::GetInstance()->RmvTransFileByName(name);
+            //通知界面下载完成
+            emit sig_download_finish(file_info, file_path);
+        }
+        else {
+            //继续请求
+            file_info->_seq = seq + 1;
+            file_info->_last_confirmed_seq = seq;
+            if (file_info->_transfer_state == TransferState::Paused) {
+                //暂停状态，则直接返回
+                return;
+            }
+            //组织请求，准备下载
+            QJsonObject jsonObj_send;
+            jsonObj_send["name"] = name;
+            jsonObj_send["seq"] = file_info->_seq;
+            jsonObj_send["trans_size"] = QString::number(file_info->_current_size);
+            jsonObj_send["total_size"] = QString::number(file_info->_total_size);
+            jsonObj_send["token"] = UserMgr::GetInstance()->GetToken();
+            jsonObj_send["sender_id"] = file_info->_sender;
+            jsonObj_send["receiver_id"] = file_info->_receiver;
+            jsonObj_send["message_id"] = file_info->_msg_id;
+            auto uid = UserMgr::GetInstance()->GetUid();
+            jsonObj_send["uid"] = uid;
+            QJsonDocument doc(jsonObj_send);
+            auto send_data = doc.toJson();
+            FileTcpMgr::GetInstance()->SendData(ID_FILE_CHAT_DOWN_REQ, send_data);
+            //todo...通知界面更新进度
+            emit sig_update_download_progress(file_info);
+        }
+    });
 
 	_handlers.insert(ID_IMG_CHAT_DOWN_INFO_SYNC_RSP, [this](ReqId id, int len, QByteArray data) {
 		Q_UNUSED(len);
@@ -976,7 +1317,11 @@ void FileTcpMgr::BatchSend(std::shared_ptr<MsgInfo> msg_info, int sender, int re
 		QJsonDocument doc(sendObj);
 		auto send_data = doc.toJson();
 		//直接发送，其实是放入tcpmgr发送队列
-		SendData(ID_IMG_CHAT_UPLOAD_REQ, send_data);
+        if(msg_info->_msg_type==MsgType::IMG_MSG){
+            SendData(ID_IMG_CHAT_UPLOAD_REQ, send_data);
+        }else if(msg_info->_msg_type==MsgType::FILE_MSG){
+            SendData(ID_FILE_CHAT_UPLOAD_REQ,send_data);
+        }
 		_cwnd_size++;
 		//如果
 		if (b_last) {
@@ -1056,7 +1401,11 @@ void FileTcpMgr::slot_continue_upload_file(QString unique_name) {
 		QJsonDocument doc(sendObj);
 		auto send_data = doc.toJson();
 		//直接发送，其实是放入tcpmgr发送队列
-		SendData(ID_IMG_CHAT_CONTINUE_UPLOAD_REQ, send_data);
+        if(msg_info->_msg_type==MsgType::FILE_MSG){
+            SendData(ID_FILE_CHAT_CONTINUE_UPLOAD_REQ, send_data);
+        }else if(msg_info->_msg_type==MsgType::IMG_MSG){
+            SendData(ID_IMG_CHAT_CONTINUE_UPLOAD_REQ, send_data);
+        }
 		_cwnd_size++;
 		//如果
 		if (b_last) {

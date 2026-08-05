@@ -279,6 +279,22 @@ void CSession::NotifyChatImgRecv(const ::message::NotifyChatImgReq* request) {
 	return;
 }
 
+void CSession::NotifyChatFileRecv(const ::message::NotifyChatFileReq* request) {
+	Json::Value  rtvalue;
+	rtvalue["error"] = ErrorCodes::Success;
+	rtvalue["message_id"] = request->message_id();
+	rtvalue["sender_id"] = request->from_uid();
+	rtvalue["receiver_id"] = request->to_uid();
+	rtvalue["img_name"] = request->file_name();
+	rtvalue["total_size"] = std::to_string(request->total_size());
+	rtvalue["thread_id"] = request->thread_id();
+
+	std::string return_str = rtvalue.toStyledString();
+	//通知图片聊天信息
+	Send(return_str, ID_NOTIFY_FILE_CHAT_MSG_REQ);
+	return;
+}
+
 LogicNode::LogicNode(shared_ptr<CSession>  session, 
 	shared_ptr<RecvNode> recvnode):_session(session),_recvnode(recvnode) {
 	

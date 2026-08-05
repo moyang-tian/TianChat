@@ -210,6 +210,9 @@
     <ClCompile Include="ClickableLabel.cpp">
       <Filter>Generated Files</Filter>
     </ClCompile>
+    <ClCompile Include="filebubble.cpp">
+      <Filter>Generated Files</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <QtMoc Include="adduseritem.h">
@@ -366,6 +369,9 @@
       <Filter>Generated Files</Filter>
     </QtMoc>
     <QtMoc Include="ClickableLabel.h">
+      <Filter>Generated Files</Filter>
+    </QtMoc>
+    <QtMoc Include="filebubble.h">
       <Filter>Generated Files</Filter>
     </QtMoc>
   </ItemGroup>

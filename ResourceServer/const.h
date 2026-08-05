@@ -91,7 +91,23 @@ enum MSG_IDS {
 	ID_IMG_CHAT_DOWN_INFO_SYNC_REQ = 1045,   //获取聊天图片下载的同步信息
 	ID_IMG_CHAT_DOWN_INFO_SYNC_RSP = 1046,    //获取聊天图片下载的同步信息回包
 	ID_IMG_CHAT_DOWN_REQ = 1047,    //聊天图片下载请求
-	ID_IMG_CHAT_DOWN_RSP = 1048     //聊天图片下载回复
+	ID_IMG_CHAT_DOWN_RSP = 1048,     //聊天图片下载回复
+
+    // 文件聊天记录：ChatServer 侧的消息创建与通知
+    ID_FILE_CHAT_MSG_REQ = 1049,            //文件聊天消息请求
+    ID_FILE_CHAT_MSG_RSP = 1050,           //文件聊天信息回复
+    // 文件资源：ResourceServer 侧的首块同步、分块上传和下载
+    ID_FILE_CHAT_UPLOAD_REQ = 1051,        //上传聊天文件资源
+    ID_FILE_CHAT_UPLOAD_RSP = 1052,        //上传聊天文件资源回复
+
+    // 文件相关请求
+    ID_FILE_CHAT_CONTINUE_UPLOAD_REQ = 1053,  //续传聊天文件资源请求
+    ID_FILE_CHAT_CONTINUE_UPLOAD_RSP = 1054,  //续传聊天文件资源回复
+    ID_FILE_CHAT_DOWN_INFO_SYNC_REQ = 1055,  //获取文件下载信息同步请求
+    ID_FILE_CHAT_DOWN_INFO_SYNC_RSP = 1056,  //获取文件下载信息同步回复
+    ID_FILE_CHAT_DOWN_REQ = 1057,    //聊天文件下载请求
+    ID_FILE_CHAT_DOWN_RSP = 1058,     //聊天文件下载回复
+    ID_NOTIFY_FILE_CHAT_MSG_REQ = 1059   //通知用户文件聊天信息
 };
 
 #define USERIPPREFIX  "uip_"

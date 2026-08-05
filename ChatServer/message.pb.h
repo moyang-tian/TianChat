@@ -47,7 +47,7 @@ struct TableStruct_message_2eproto {
     PROTOBUF_SECTION_VARIABLE(protodesc_cold);
   static const ::PROTOBUF_NAMESPACE_ID::internal::AuxiliaryParseTableField aux[]
     PROTOBUF_SECTION_VARIABLE(protodesc_cold);
-  static const ::PROTOBUF_NAMESPACE_ID::internal::ParseTable schema[22]
+  static const ::PROTOBUF_NAMESPACE_ID::internal::ParseTable schema[24]
     PROTOBUF_SECTION_VARIABLE(protodesc_cold);
   static const ::PROTOBUF_NAMESPACE_ID::internal::FieldMetadata field_metadata[];
   static const ::PROTOBUF_NAMESPACE_ID::internal::SerializationTable serialization_table[];
@@ -94,6 +94,12 @@ extern LoginReqDefaultTypeInternal _LoginReq_default_instance_;
 class LoginRsp;
 class LoginRspDefaultTypeInternal;
 extern LoginRspDefaultTypeInternal _LoginRsp_default_instance_;
+class NotifyChatFileReq;
+class NotifyChatFileReqDefaultTypeInternal;
+extern NotifyChatFileReqDefaultTypeInternal _NotifyChatFileReq_default_instance_;
+class NotifyChatFileRsp;
+class NotifyChatFileRspDefaultTypeInternal;
+extern NotifyChatFileRspDefaultTypeInternal _NotifyChatFileRsp_default_instance_;
 class NotifyChatImgReq;
 class NotifyChatImgReqDefaultTypeInternal;
 extern NotifyChatImgReqDefaultTypeInternal _NotifyChatImgReq_default_instance_;
@@ -136,6 +142,8 @@ template<> ::message::KickUserReq* Arena::CreateMaybeMessage<::message::KickUser
 template<> ::message::KickUserRsp* Arena::CreateMaybeMessage<::message::KickUserRsp>(Arena*);
 template<> ::message::LoginReq* Arena::CreateMaybeMessage<::message::LoginReq>(Arena*);
 template<> ::message::LoginRsp* Arena::CreateMaybeMessage<::message::LoginRsp>(Arena*);
+template<> ::message::NotifyChatFileReq* Arena::CreateMaybeMessage<::message::NotifyChatFileReq>(Arena*);
+template<> ::message::NotifyChatFileRsp* Arena::CreateMaybeMessage<::message::NotifyChatFileRsp>(Arena*);
 template<> ::message::NotifyChatImgReq* Arena::CreateMaybeMessage<::message::NotifyChatImgReq>(Arena*);
 template<> ::message::NotifyChatImgRsp* Arena::CreateMaybeMessage<::message::NotifyChatImgRsp>(Arena*);
 template<> ::message::RplyFriendReq* Arena::CreateMaybeMessage<::message::RplyFriendReq>(Arena*);
@@ -3934,6 +3942,415 @@ class NotifyChatImgRsp PROTOBUF_FINAL :
   mutable ::PROTOBUF_NAMESPACE_ID::internal::CachedSize _cached_size_;
   friend struct ::TableStruct_message_2eproto;
 };
+// -------------------------------------------------------------------
+
+class NotifyChatFileReq PROTOBUF_FINAL :
+    public ::PROTOBUF_NAMESPACE_ID::Message /* @@protoc_insertion_point(class_definition:message.NotifyChatFileReq) */ {
+ public:
+  inline NotifyChatFileReq() : NotifyChatFileReq(nullptr) {}
+  virtual ~NotifyChatFileReq();
+
+  NotifyChatFileReq(const NotifyChatFileReq& from);
+  NotifyChatFileReq(NotifyChatFileReq&& from) noexcept
+    : NotifyChatFileReq() {
+    *this = ::std::move(from);
+  }
+
+  inline NotifyChatFileReq& operator=(const NotifyChatFileReq& from) {
+    CopyFrom(from);
+    return *this;
+  }
+  inline NotifyChatFileReq& operator=(NotifyChatFileReq&& from) noexcept {
+    if (GetArena() == from.GetArena()) {
+      if (this != &from) InternalSwap(&from);
+    } else {
+      CopyFrom(from);
+    }
+    return *this;
+  }
+
+  static const ::PROTOBUF_NAMESPACE_ID::Descriptor* descriptor() {
+    return GetDescriptor();
+  }
+  static const ::PROTOBUF_NAMESPACE_ID::Descriptor* GetDescriptor() {
+    return GetMetadataStatic().descriptor;
+  }
+  static const ::PROTOBUF_NAMESPACE_ID::Reflection* GetReflection() {
+    return GetMetadataStatic().reflection;
+  }
+  static const NotifyChatFileReq& default_instance();
+
+  static void InitAsDefaultInstance();  // FOR INTERNAL USE ONLY
+  static inline const NotifyChatFileReq* internal_default_instance() {
+    return reinterpret_cast<const NotifyChatFileReq*>(
+               &_NotifyChatFileReq_default_instance_);
+  }
+  static constexpr int kIndexInFileMessages =
+    22;
+
+  friend void swap(NotifyChatFileReq& a, NotifyChatFileReq& b) {
+    a.Swap(&b);
+  }
+  inline void Swap(NotifyChatFileReq* other) {
+    if (other == this) return;
+    if (GetArena() == other->GetArena()) {
+      InternalSwap(other);
+    } else {
+      ::PROTOBUF_NAMESPACE_ID::internal::GenericSwap(this, other);
+    }
+  }
+  void UnsafeArenaSwap(NotifyChatFileReq* other) {
+    if (other == this) return;
+    GOOGLE_DCHECK(GetArena() == other->GetArena());
+    InternalSwap(other);
+  }
+
+  // implements Message ----------------------------------------------
+
+  inline NotifyChatFileReq* New() const final {
+    return CreateMaybeMessage<NotifyChatFileReq>(nullptr);
+  }
+
+  NotifyChatFileReq* New(::PROTOBUF_NAMESPACE_ID::Arena* arena) const final {
+    return CreateMaybeMessage<NotifyChatFileReq>(arena);
+  }
+  void CopyFrom(const ::PROTOBUF_NAMESPACE_ID::Message& from) final;
+  void MergeFrom(const ::PROTOBUF_NAMESPACE_ID::Message& from) final;
+  void CopyFrom(const NotifyChatFileReq& from);
+  void MergeFrom(const NotifyChatFileReq& from);
+  PROTOBUF_ATTRIBUTE_REINITIALIZES void Clear() final;
+  bool IsInitialized() const final;
+
+  size_t ByteSizeLong() const final;
+  const char* _InternalParse(const char* ptr, ::PROTOBUF_NAMESPACE_ID::internal::ParseContext* ctx) final;
+  ::PROTOBUF_NAMESPACE_ID::uint8* _InternalSerialize(
+      ::PROTOBUF_NAMESPACE_ID::uint8* target, ::PROTOBUF_NAMESPACE_ID::io::EpsCopyOutputStream* stream) const final;
+  int GetCachedSize() const final { return _cached_size_.Get(); }
+
+  private:
+  inline void SharedCtor();
+  inline void SharedDtor();
+  void SetCachedSize(int size) const final;
+  void InternalSwap(NotifyChatFileReq* other);
+  friend class ::PROTOBUF_NAMESPACE_ID::internal::AnyMetadata;
+  static ::PROTOBUF_NAMESPACE_ID::StringPiece FullMessageName() {
+    return "message.NotifyChatFileReq";
+  }
+  protected:
+  explicit NotifyChatFileReq(::PROTOBUF_NAMESPACE_ID::Arena* arena);
+  private:
+  static void ArenaDtor(void* object);
+  inline void RegisterArenaDtor(::PROTOBUF_NAMESPACE_ID::Arena* arena);
+  public:
+
+  ::PROTOBUF_NAMESPACE_ID::Metadata GetMetadata() const final;
+  private:
+  static ::PROTOBUF_NAMESPACE_ID::Metadata GetMetadataStatic() {
+    ::PROTOBUF_NAMESPACE_ID::internal::AssignDescriptors(&::descriptor_table_message_2eproto);
+    return ::descriptor_table_message_2eproto.file_level_metadata[kIndexInFileMessages];
+  }
+
+  public:
+
+  // nested types ----------------------------------------------------
+
+  // accessors -------------------------------------------------------
+
+  enum : int {
+    kFileNameFieldNumber = 4,
+    kFromUidFieldNumber = 1,
+    kToUidFieldNumber = 2,
+    kMessageIdFieldNumber = 3,
+    kThreadIdFieldNumber = 6,
+    kTotalSizeFieldNumber = 5,
+  };
+  // string file_name = 4;
+  void clear_file_name();
+  const std::string& file_name() const;
+  void set_file_name(const std::string& value);
+  void set_file_name(std::string&& value);
+  void set_file_name(const char* value);
+  void set_file_name(const char* value, size_t size);
+  std::string* mutable_file_name();
+  std::string* release_file_name();
+  void set_allocated_file_name(std::string* file_name);
+  private:
+  const std::string& _internal_file_name() const;
+  void _internal_set_file_name(const std::string& value);
+  std::string* _internal_mutable_file_name();
+  public:
+
+  // int32 from_uid = 1;
+  void clear_from_uid();
+  ::PROTOBUF_NAMESPACE_ID::int32 from_uid() const;
+  void set_from_uid(::PROTOBUF_NAMESPACE_ID::int32 value);
+  private:
+  ::PROTOBUF_NAMESPACE_ID::int32 _internal_from_uid() const;
+  void _internal_set_from_uid(::PROTOBUF_NAMESPACE_ID::int32 value);
+  public:
+
+  // int32 to_uid = 2;
+  void clear_to_uid();
+  ::PROTOBUF_NAMESPACE_ID::int32 to_uid() const;
+  void set_to_uid(::PROTOBUF_NAMESPACE_ID::int32 value);
+  private:
+  ::PROTOBUF_NAMESPACE_ID::int32 _internal_to_uid() const;
+  void _internal_set_to_uid(::PROTOBUF_NAMESPACE_ID::int32 value);
+  public:
+
+  // int32 message_id = 3;
+  void clear_message_id();
+  ::PROTOBUF_NAMESPACE_ID::int32 message_id() const;
+  void set_message_id(::PROTOBUF_NAMESPACE_ID::int32 value);
+  private:
+  ::PROTOBUF_NAMESPACE_ID::int32 _internal_message_id() const;
+  void _internal_set_message_id(::PROTOBUF_NAMESPACE_ID::int32 value);
+  public:
+
+  // int32 thread_id = 6;
+  void clear_thread_id();
+  ::PROTOBUF_NAMESPACE_ID::int32 thread_id() const;
+  void set_thread_id(::PROTOBUF_NAMESPACE_ID::int32 value);
+  private:
+  ::PROTOBUF_NAMESPACE_ID::int32 _internal_thread_id() const;
+  void _internal_set_thread_id(::PROTOBUF_NAMESPACE_ID::int32 value);
+  public:
+
+  // int64 total_size = 5;
+  void clear_total_size();
+  ::PROTOBUF_NAMESPACE_ID::int64 total_size() const;
+  void set_total_size(::PROTOBUF_NAMESPACE_ID::int64 value);
+  private:
+  ::PROTOBUF_NAMESPACE_ID::int64 _internal_total_size() const;
+  void _internal_set_total_size(::PROTOBUF_NAMESPACE_ID::int64 value);
+  public:
+
+  // @@protoc_insertion_point(class_scope:message.NotifyChatFileReq)
+ private:
+  class _Internal;
+
+  template <typename T> friend class ::PROTOBUF_NAMESPACE_ID::Arena::InternalHelper;
+  typedef void InternalArenaConstructable_;
+  typedef void DestructorSkippable_;
+  ::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr file_name_;
+  ::PROTOBUF_NAMESPACE_ID::int32 from_uid_;
+  ::PROTOBUF_NAMESPACE_ID::int32 to_uid_;
+  ::PROTOBUF_NAMESPACE_ID::int32 message_id_;
+  ::PROTOBUF_NAMESPACE_ID::int32 thread_id_;
+  ::PROTOBUF_NAMESPACE_ID::int64 total_size_;
+  mutable ::PROTOBUF_NAMESPACE_ID::internal::CachedSize _cached_size_;
+  friend struct ::TableStruct_message_2eproto;
+};
+// -------------------------------------------------------------------
+
+class NotifyChatFileRsp PROTOBUF_FINAL :
+    public ::PROTOBUF_NAMESPACE_ID::Message /* @@protoc_insertion_point(class_definition:message.NotifyChatFileRsp) */ {
+ public:
+  inline NotifyChatFileRsp() : NotifyChatFileRsp(nullptr) {}
+  virtual ~NotifyChatFileRsp();
+
+  NotifyChatFileRsp(const NotifyChatFileRsp& from);
+  NotifyChatFileRsp(NotifyChatFileRsp&& from) noexcept
+    : NotifyChatFileRsp() {
+    *this = ::std::move(from);
+  }
+
+  inline NotifyChatFileRsp& operator=(const NotifyChatFileRsp& from) {
+    CopyFrom(from);
+    return *this;
+  }
+  inline NotifyChatFileRsp& operator=(NotifyChatFileRsp&& from) noexcept {
+    if (GetArena() == from.GetArena()) {
+      if (this != &from) InternalSwap(&from);
+    } else {
+      CopyFrom(from);
+    }
+    return *this;
+  }
+
+  static const ::PROTOBUF_NAMESPACE_ID::Descriptor* descriptor() {
+    return GetDescriptor();
+  }
+  static const ::PROTOBUF_NAMESPACE_ID::Descriptor* GetDescriptor() {
+    return GetMetadataStatic().descriptor;
+  }
+  static const ::PROTOBUF_NAMESPACE_ID::Reflection* GetReflection() {
+    return GetMetadataStatic().reflection;
+  }
+  static const NotifyChatFileRsp& default_instance();
+
+  static void InitAsDefaultInstance();  // FOR INTERNAL USE ONLY
+  static inline const NotifyChatFileRsp* internal_default_instance() {
+    return reinterpret_cast<const NotifyChatFileRsp*>(
+               &_NotifyChatFileRsp_default_instance_);
+  }
+  static constexpr int kIndexInFileMessages =
+    23;
+
+  friend void swap(NotifyChatFileRsp& a, NotifyChatFileRsp& b) {
+    a.Swap(&b);
+  }
+  inline void Swap(NotifyChatFileRsp* other) {
+    if (other == this) return;
+    if (GetArena() == other->GetArena()) {
+      InternalSwap(other);
+    } else {
+      ::PROTOBUF_NAMESPACE_ID::internal::GenericSwap(this, other);
+    }
+  }
+  void UnsafeArenaSwap(NotifyChatFileRsp* other) {
+    if (other == this) return;
+    GOOGLE_DCHECK(GetArena() == other->GetArena());
+    InternalSwap(other);
+  }
+
+  // implements Message ----------------------------------------------
+
+  inline NotifyChatFileRsp* New() const final {
+    return CreateMaybeMessage<NotifyChatFileRsp>(nullptr);
+  }
+
+  NotifyChatFileRsp* New(::PROTOBUF_NAMESPACE_ID::Arena* arena) const final {
+    return CreateMaybeMessage<NotifyChatFileRsp>(arena);
+  }
+  void CopyFrom(const ::PROTOBUF_NAMESPACE_ID::Message& from) final;
+  void MergeFrom(const ::PROTOBUF_NAMESPACE_ID::Message& from) final;
+  void CopyFrom(const NotifyChatFileRsp& from);
+  void MergeFrom(const NotifyChatFileRsp& from);
+  PROTOBUF_ATTRIBUTE_REINITIALIZES void Clear() final;
+  bool IsInitialized() const final;
+
+  size_t ByteSizeLong() const final;
+  const char* _InternalParse(const char* ptr, ::PROTOBUF_NAMESPACE_ID::internal::ParseContext* ctx) final;
+  ::PROTOBUF_NAMESPACE_ID::uint8* _InternalSerialize(
+      ::PROTOBUF_NAMESPACE_ID::uint8* target, ::PROTOBUF_NAMESPACE_ID::io::EpsCopyOutputStream* stream) const final;
+  int GetCachedSize() const final { return _cached_size_.Get(); }
+
+  private:
+  inline void SharedCtor();
+  inline void SharedDtor();
+  void SetCachedSize(int size) const final;
+  void InternalSwap(NotifyChatFileRsp* other);
+  friend class ::PROTOBUF_NAMESPACE_ID::internal::AnyMetadata;
+  static ::PROTOBUF_NAMESPACE_ID::StringPiece FullMessageName() {
+    return "message.NotifyChatFileRsp";
+  }
+  protected:
+  explicit NotifyChatFileRsp(::PROTOBUF_NAMESPACE_ID::Arena* arena);
+  private:
+  static void ArenaDtor(void* object);
+  inline void RegisterArenaDtor(::PROTOBUF_NAMESPACE_ID::Arena* arena);
+  public:
+
+  ::PROTOBUF_NAMESPACE_ID::Metadata GetMetadata() const final;
+  private:
+  static ::PROTOBUF_NAMESPACE_ID::Metadata GetMetadataStatic() {
+    ::PROTOBUF_NAMESPACE_ID::internal::AssignDescriptors(&::descriptor_table_message_2eproto);
+    return ::descriptor_table_message_2eproto.file_level_metadata[kIndexInFileMessages];
+  }
+
+  public:
+
+  // nested types ----------------------------------------------------
+
+  // accessors -------------------------------------------------------
+
+  enum : int {
+    kFileNameFieldNumber = 5,
+    kErrorFieldNumber = 1,
+    kFromUidFieldNumber = 2,
+    kToUidFieldNumber = 3,
+    kMessageIdFieldNumber = 4,
+    kTotalSizeFieldNumber = 6,
+    kThreadIdFieldNumber = 7,
+  };
+  // string file_name = 5;
+  void clear_file_name();
+  const std::string& file_name() const;
+  void set_file_name(const std::string& value);
+  void set_file_name(std::string&& value);
+  void set_file_name(const char* value);
+  void set_file_name(const char* value, size_t size);
+  std::string* mutable_file_name();
+  std::string* release_file_name();
+  void set_allocated_file_name(std::string* file_name);
+  private:
+  const std::string& _internal_file_name() const;
+  void _internal_set_file_name(const std::string& value);
+  std::string* _internal_mutable_file_name();
+  public:
+
+  // int32 error = 1;
+  void clear_error();
+  ::PROTOBUF_NAMESPACE_ID::int32 error() const;
+  void set_error(::PROTOBUF_NAMESPACE_ID::int32 value);
+  private:
+  ::PROTOBUF_NAMESPACE_ID::int32 _internal_error() const;
+  void _internal_set_error(::PROTOBUF_NAMESPACE_ID::int32 value);
+  public:
+
+  // int32 from_uid = 2;
+  void clear_from_uid();
+  ::PROTOBUF_NAMESPACE_ID::int32 from_uid() const;
+  void set_from_uid(::PROTOBUF_NAMESPACE_ID::int32 value);
+  private:
+  ::PROTOBUF_NAMESPACE_ID::int32 _internal_from_uid() const;
+  void _internal_set_from_uid(::PROTOBUF_NAMESPACE_ID::int32 value);
+  public:
+
+  // int32 to_uid = 3;
+  void clear_to_uid();
+  ::PROTOBUF_NAMESPACE_ID::int32 to_uid() const;
+  void set_to_uid(::PROTOBUF_NAMESPACE_ID::int32 value);
+  private:
+  ::PROTOBUF_NAMESPACE_ID::int32 _internal_to_uid() const;
+  void _internal_set_to_uid(::PROTOBUF_NAMESPACE_ID::int32 value);
+  public:
+
+  // int32 message_id = 4;
+  void clear_message_id();
+  ::PROTOBUF_NAMESPACE_ID::int32 message_id() const;
+  void set_message_id(::PROTOBUF_NAMESPACE_ID::int32 value);
+  private:
+  ::PROTOBUF_NAMESPACE_ID::int32 _internal_message_id() const;
+  void _internal_set_message_id(::PROTOBUF_NAMESPACE_ID::int32 value);
+  public:
+
+  // int64 total_size = 6;
+  void clear_total_size();
+  ::PROTOBUF_NAMESPACE_ID::int64 total_size() const;
+  void set_total_size(::PROTOBUF_NAMESPACE_ID::int64 value);
+  private:
+  ::PROTOBUF_NAMESPACE_ID::int64 _internal_total_size() const;
+  void _internal_set_total_size(::PROTOBUF_NAMESPACE_ID::int64 value);
+  public:
+
+  // int32 thread_id = 7;
+  void clear_thread_id();
+  ::PROTOBUF_NAMESPACE_ID::int32 thread_id() const;
+  void set_thread_id(::PROTOBUF_NAMESPACE_ID::int32 value);
+  private:
+  ::PROTOBUF_NAMESPACE_ID::int32 _internal_thread_id() const;
+  void _internal_set_thread_id(::PROTOBUF_NAMESPACE_ID::int32 value);
+  public:
+
+  // @@protoc_insertion_point(class_scope:message.NotifyChatFileRsp)
+ private:
+  class _Internal;
+
+  template <typename T> friend class ::PROTOBUF_NAMESPACE_ID::Arena::InternalHelper;
+  typedef void InternalArenaConstructable_;
+  typedef void DestructorSkippable_;
+  ::PROTOBUF_NAMESPACE_ID::internal::ArenaStringPtr file_name_;
+  ::PROTOBUF_NAMESPACE_ID::int32 error_;
+  ::PROTOBUF_NAMESPACE_ID::int32 from_uid_;
+  ::PROTOBUF_NAMESPACE_ID::int32 to_uid_;
+  ::PROTOBUF_NAMESPACE_ID::int32 message_id_;
+  ::PROTOBUF_NAMESPACE_ID::int64 total_size_;
+  ::PROTOBUF_NAMESPACE_ID::int32 thread_id_;
+  mutable ::PROTOBUF_NAMESPACE_ID::internal::CachedSize _cached_size_;
+  friend struct ::TableStruct_message_2eproto;
+};
 // ===================================================================
 
 
@@ -6466,9 +6883,365 @@ inline void NotifyChatImgRsp::set_thread_id(::PROTOBUF_NAMESPACE_ID::int32 value
   // @@protoc_insertion_point(field_set:message.NotifyChatImgRsp.thread_id)
 }
 
+// -------------------------------------------------------------------
+
+// NotifyChatFileReq
+
+// int32 from_uid = 1;
+inline void NotifyChatFileReq::clear_from_uid() {
+  from_uid_ = 0;
+}
+inline ::PROTOBUF_NAMESPACE_ID::int32 NotifyChatFileReq::_internal_from_uid() const {
+  return from_uid_;
+}
+inline ::PROTOBUF_NAMESPACE_ID::int32 NotifyChatFileReq::from_uid() const {
+  // @@protoc_insertion_point(field_get:message.NotifyChatFileReq.from_uid)
+  return _internal_from_uid();
+}
+inline void NotifyChatFileReq::_internal_set_from_uid(::PROTOBUF_NAMESPACE_ID::int32 value) {
+  
+  from_uid_ = value;
+}
+inline void NotifyChatFileReq::set_from_uid(::PROTOBUF_NAMESPACE_ID::int32 value) {
+  _internal_set_from_uid(value);
+  // @@protoc_insertion_point(field_set:message.NotifyChatFileReq.from_uid)
+}
+
+// int32 to_uid = 2;
+inline void NotifyChatFileReq::clear_to_uid() {
+  to_uid_ = 0;
+}
+inline ::PROTOBUF_NAMESPACE_ID::int32 NotifyChatFileReq::_internal_to_uid() const {
+  return to_uid_;
+}
+inline ::PROTOBUF_NAMESPACE_ID::int32 NotifyChatFileReq::to_uid() const {
+  // @@protoc_insertion_point(field_get:message.NotifyChatFileReq.to_uid)
+  return _internal_to_uid();
+}
+inline void NotifyChatFileReq::_internal_set_to_uid(::PROTOBUF_NAMESPACE_ID::int32 value) {
+  
+  to_uid_ = value;
+}
+inline void NotifyChatFileReq::set_to_uid(::PROTOBUF_NAMESPACE_ID::int32 value) {
+  _internal_set_to_uid(value);
+  // @@protoc_insertion_point(field_set:message.NotifyChatFileReq.to_uid)
+}
+
+// int32 message_id = 3;
+inline void NotifyChatFileReq::clear_message_id() {
+  message_id_ = 0;
+}
+inline ::PROTOBUF_NAMESPACE_ID::int32 NotifyChatFileReq::_internal_message_id() const {
+  return message_id_;
+}
+inline ::PROTOBUF_NAMESPACE_ID::int32 NotifyChatFileReq::message_id() const {
+  // @@protoc_insertion_point(field_get:message.NotifyChatFileReq.message_id)
+  return _internal_message_id();
+}
+inline void NotifyChatFileReq::_internal_set_message_id(::PROTOBUF_NAMESPACE_ID::int32 value) {
+  
+  message_id_ = value;
+}
+inline void NotifyChatFileReq::set_message_id(::PROTOBUF_NAMESPACE_ID::int32 value) {
+  _internal_set_message_id(value);
+  // @@protoc_insertion_point(field_set:message.NotifyChatFileReq.message_id)
+}
+
+// string file_name = 4;
+inline void NotifyChatFileReq::clear_file_name() {
+  file_name_.ClearToEmpty(&::PROTOBUF_NAMESPACE_ID::internal::GetEmptyStringAlreadyInited(), GetArena());
+}
+inline const std::string& NotifyChatFileReq::file_name() const {
+  // @@protoc_insertion_point(field_get:message.NotifyChatFileReq.file_name)
+  return _internal_file_name();
+}
+inline void NotifyChatFileReq::set_file_name(const std::string& value) {
+  _internal_set_file_name(value);
+  // @@protoc_insertion_point(field_set:message.NotifyChatFileReq.file_name)
+}
+inline std::string* NotifyChatFileReq::mutable_file_name() {
+  // @@protoc_insertion_point(field_mutable:message.NotifyChatFileReq.file_name)
+  return _internal_mutable_file_name();
+}
+inline const std::string& NotifyChatFileReq::_internal_file_name() const {
+  return file_name_.Get();
+}
+inline void NotifyChatFileReq::_internal_set_file_name(const std::string& value) {
+  
+  file_name_.Set(&::PROTOBUF_NAMESPACE_ID::internal::GetEmptyStringAlreadyInited(), value, GetArena());
+}
+inline void NotifyChatFileReq::set_file_name(std::string&& value) {
+  
+  file_name_.Set(
+    &::PROTOBUF_NAMESPACE_ID::internal::GetEmptyStringAlreadyInited(), ::std::move(value), GetArena());
+  // @@protoc_insertion_point(field_set_rvalue:message.NotifyChatFileReq.file_name)
+}
+inline void NotifyChatFileReq::set_file_name(const char* value) {
+  GOOGLE_DCHECK(value != nullptr);
+  
+  file_name_.Set(&::PROTOBUF_NAMESPACE_ID::internal::GetEmptyStringAlreadyInited(), ::std::string(value),
+              GetArena());
+  // @@protoc_insertion_point(field_set_char:message.NotifyChatFileReq.file_name)
+}
+inline void NotifyChatFileReq::set_file_name(const char* value,
+    size_t size) {
+  
+  file_name_.Set(&::PROTOBUF_NAMESPACE_ID::internal::GetEmptyStringAlreadyInited(), ::std::string(
+      reinterpret_cast<const char*>(value), size), GetArena());
+  // @@protoc_insertion_point(field_set_pointer:message.NotifyChatFileReq.file_name)
+}
+inline std::string* NotifyChatFileReq::_internal_mutable_file_name() {
+  
+  return file_name_.Mutable(&::PROTOBUF_NAMESPACE_ID::internal::GetEmptyStringAlreadyInited(), GetArena());
+}
+inline std::string* NotifyChatFileReq::release_file_name() {
+  // @@protoc_insertion_point(field_release:message.NotifyChatFileReq.file_name)
+  return file_name_.Release(&::PROTOBUF_NAMESPACE_ID::internal::GetEmptyStringAlreadyInited(), GetArena());
+}
+inline void NotifyChatFileReq::set_allocated_file_name(std::string* file_name) {
+  if (file_name != nullptr) {
+    
+  } else {
+    
+  }
+  file_name_.SetAllocated(&::PROTOBUF_NAMESPACE_ID::internal::GetEmptyStringAlreadyInited(), file_name,
+      GetArena());
+  // @@protoc_insertion_point(field_set_allocated:message.NotifyChatFileReq.file_name)
+}
+
+// int64 total_size = 5;
+inline void NotifyChatFileReq::clear_total_size() {
+  total_size_ = PROTOBUF_LONGLONG(0);
+}
+inline ::PROTOBUF_NAMESPACE_ID::int64 NotifyChatFileReq::_internal_total_size() const {
+  return total_size_;
+}
+inline ::PROTOBUF_NAMESPACE_ID::int64 NotifyChatFileReq::total_size() const {
+  // @@protoc_insertion_point(field_get:message.NotifyChatFileReq.total_size)
+  return _internal_total_size();
+}
+inline void NotifyChatFileReq::_internal_set_total_size(::PROTOBUF_NAMESPACE_ID::int64 value) {
+  
+  total_size_ = value;
+}
+inline void NotifyChatFileReq::set_total_size(::PROTOBUF_NAMESPACE_ID::int64 value) {
+  _internal_set_total_size(value);
+  // @@protoc_insertion_point(field_set:message.NotifyChatFileReq.total_size)
+}
+
+// int32 thread_id = 6;
+inline void NotifyChatFileReq::clear_thread_id() {
+  thread_id_ = 0;
+}
+inline ::PROTOBUF_NAMESPACE_ID::int32 NotifyChatFileReq::_internal_thread_id() const {
+  return thread_id_;
+}
+inline ::PROTOBUF_NAMESPACE_ID::int32 NotifyChatFileReq::thread_id() const {
+  // @@protoc_insertion_point(field_get:message.NotifyChatFileReq.thread_id)
+  return _internal_thread_id();
+}
+inline void NotifyChatFileReq::_internal_set_thread_id(::PROTOBUF_NAMESPACE_ID::int32 value) {
+  
+  thread_id_ = value;
+}
+inline void NotifyChatFileReq::set_thread_id(::PROTOBUF_NAMESPACE_ID::int32 value) {
+  _internal_set_thread_id(value);
+  // @@protoc_insertion_point(field_set:message.NotifyChatFileReq.thread_id)
+}
+
+// -------------------------------------------------------------------
+
+// NotifyChatFileRsp
+
+// int32 error = 1;
+inline void NotifyChatFileRsp::clear_error() {
+  error_ = 0;
+}
+inline ::PROTOBUF_NAMESPACE_ID::int32 NotifyChatFileRsp::_internal_error() const {
+  return error_;
+}
+inline ::PROTOBUF_NAMESPACE_ID::int32 NotifyChatFileRsp::error() const {
+  // @@protoc_insertion_point(field_get:message.NotifyChatFileRsp.error)
+  return _internal_error();
+}
+inline void NotifyChatFileRsp::_internal_set_error(::PROTOBUF_NAMESPACE_ID::int32 value) {
+  
+  error_ = value;
+}
+inline void NotifyChatFileRsp::set_error(::PROTOBUF_NAMESPACE_ID::int32 value) {
+  _internal_set_error(value);
+  // @@protoc_insertion_point(field_set:message.NotifyChatFileRsp.error)
+}
+
+// int32 from_uid = 2;
+inline void NotifyChatFileRsp::clear_from_uid() {
+  from_uid_ = 0;
+}
+inline ::PROTOBUF_NAMESPACE_ID::int32 NotifyChatFileRsp::_internal_from_uid() const {
+  return from_uid_;
+}
+inline ::PROTOBUF_NAMESPACE_ID::int32 NotifyChatFileRsp::from_uid() const {
+  // @@protoc_insertion_point(field_get:message.NotifyChatFileRsp.from_uid)
+  return _internal_from_uid();
+}
+inline void NotifyChatFileRsp::_internal_set_from_uid(::PROTOBUF_NAMESPACE_ID::int32 value) {
+  
+  from_uid_ = value;
+}
+inline void NotifyChatFileRsp::set_from_uid(::PROTOBUF_NAMESPACE_ID::int32 value) {
+  _internal_set_from_uid(value);
+  // @@protoc_insertion_point(field_set:message.NotifyChatFileRsp.from_uid)
+}
+
+// int32 to_uid = 3;
+inline void NotifyChatFileRsp::clear_to_uid() {
+  to_uid_ = 0;
+}
+inline ::PROTOBUF_NAMESPACE_ID::int32 NotifyChatFileRsp::_internal_to_uid() const {
+  return to_uid_;
+}
+inline ::PROTOBUF_NAMESPACE_ID::int32 NotifyChatFileRsp::to_uid() const {
+  // @@protoc_insertion_point(field_get:message.NotifyChatFileRsp.to_uid)
+  return _internal_to_uid();
+}
+inline void NotifyChatFileRsp::_internal_set_to_uid(::PROTOBUF_NAMESPACE_ID::int32 value) {
+  
+  to_uid_ = value;
+}
+inline void NotifyChatFileRsp::set_to_uid(::PROTOBUF_NAMESPACE_ID::int32 value) {
+  _internal_set_to_uid(value);
+  // @@protoc_insertion_point(field_set:message.NotifyChatFileRsp.to_uid)
+}
+
+// int32 message_id = 4;
+inline void NotifyChatFileRsp::clear_message_id() {
+  message_id_ = 0;
+}
+inline ::PROTOBUF_NAMESPACE_ID::int32 NotifyChatFileRsp::_internal_message_id() const {
+  return message_id_;
+}
+inline ::PROTOBUF_NAMESPACE_ID::int32 NotifyChatFileRsp::message_id() const {
+  // @@protoc_insertion_point(field_get:message.NotifyChatFileRsp.message_id)
+  return _internal_message_id();
+}
+inline void NotifyChatFileRsp::_internal_set_message_id(::PROTOBUF_NAMESPACE_ID::int32 value) {
+  
+  message_id_ = value;
+}
+inline void NotifyChatFileRsp::set_message_id(::PROTOBUF_NAMESPACE_ID::int32 value) {
+  _internal_set_message_id(value);
+  // @@protoc_insertion_point(field_set:message.NotifyChatFileRsp.message_id)
+}
+
+// string file_name = 5;
+inline void NotifyChatFileRsp::clear_file_name() {
+  file_name_.ClearToEmpty(&::PROTOBUF_NAMESPACE_ID::internal::GetEmptyStringAlreadyInited(), GetArena());
+}
+inline const std::string& NotifyChatFileRsp::file_name() const {
+  // @@protoc_insertion_point(field_get:message.NotifyChatFileRsp.file_name)
+  return _internal_file_name();
+}
+inline void NotifyChatFileRsp::set_file_name(const std::string& value) {
+  _internal_set_file_name(value);
+  // @@protoc_insertion_point(field_set:message.NotifyChatFileRsp.file_name)
+}
+inline std::string* NotifyChatFileRsp::mutable_file_name() {
+  // @@protoc_insertion_point(field_mutable:message.NotifyChatFileRsp.file_name)
+  return _internal_mutable_file_name();
+}
+inline const std::string& NotifyChatFileRsp::_internal_file_name() const {
+  return file_name_.Get();
+}
+inline void NotifyChatFileRsp::_internal_set_file_name(const std::string& value) {
+  
+  file_name_.Set(&::PROTOBUF_NAMESPACE_ID::internal::GetEmptyStringAlreadyInited(), value, GetArena());
+}
+inline void NotifyChatFileRsp::set_file_name(std::string&& value) {
+  
+  file_name_.Set(
+    &::PROTOBUF_NAMESPACE_ID::internal::GetEmptyStringAlreadyInited(), ::std::move(value), GetArena());
+  // @@protoc_insertion_point(field_set_rvalue:message.NotifyChatFileRsp.file_name)
+}
+inline void NotifyChatFileRsp::set_file_name(const char* value) {
+  GOOGLE_DCHECK(value != nullptr);
+  
+  file_name_.Set(&::PROTOBUF_NAMESPACE_ID::internal::GetEmptyStringAlreadyInited(), ::std::string(value),
+              GetArena());
+  // @@protoc_insertion_point(field_set_char:message.NotifyChatFileRsp.file_name)
+}
+inline void NotifyChatFileRsp::set_file_name(const char* value,
+    size_t size) {
+  
+  file_name_.Set(&::PROTOBUF_NAMESPACE_ID::internal::GetEmptyStringAlreadyInited(), ::std::string(
+      reinterpret_cast<const char*>(value), size), GetArena());
+  // @@protoc_insertion_point(field_set_pointer:message.NotifyChatFileRsp.file_name)
+}
+inline std::string* NotifyChatFileRsp::_internal_mutable_file_name() {
+  
+  return file_name_.Mutable(&::PROTOBUF_NAMESPACE_ID::internal::GetEmptyStringAlreadyInited(), GetArena());
+}
+inline std::string* NotifyChatFileRsp::release_file_name() {
+  // @@protoc_insertion_point(field_release:message.NotifyChatFileRsp.file_name)
+  return file_name_.Release(&::PROTOBUF_NAMESPACE_ID::internal::GetEmptyStringAlreadyInited(), GetArena());
+}
+inline void NotifyChatFileRsp::set_allocated_file_name(std::string* file_name) {
+  if (file_name != nullptr) {
+    
+  } else {
+    
+  }
+  file_name_.SetAllocated(&::PROTOBUF_NAMESPACE_ID::internal::GetEmptyStringAlreadyInited(), file_name,
+      GetArena());
+  // @@protoc_insertion_point(field_set_allocated:message.NotifyChatFileRsp.file_name)
+}
+
+// int64 total_size = 6;
+inline void NotifyChatFileRsp::clear_total_size() {
+  total_size_ = PROTOBUF_LONGLONG(0);
+}
+inline ::PROTOBUF_NAMESPACE_ID::int64 NotifyChatFileRsp::_internal_total_size() const {
+  return total_size_;
+}
+inline ::PROTOBUF_NAMESPACE_ID::int64 NotifyChatFileRsp::total_size() const {
+  // @@protoc_insertion_point(field_get:message.NotifyChatFileRsp.total_size)
+  return _internal_total_size();
+}
+inline void NotifyChatFileRsp::_internal_set_total_size(::PROTOBUF_NAMESPACE_ID::int64 value) {
+  
+  total_size_ = value;
+}
+inline void NotifyChatFileRsp::set_total_size(::PROTOBUF_NAMESPACE_ID::int64 value) {
+  _internal_set_total_size(value);
+  // @@protoc_insertion_point(field_set:message.NotifyChatFileRsp.total_size)
+}
+
+// int32 thread_id = 7;
+inline void NotifyChatFileRsp::clear_thread_id() {
+  thread_id_ = 0;
+}
+inline ::PROTOBUF_NAMESPACE_ID::int32 NotifyChatFileRsp::_internal_thread_id() const {
+  return thread_id_;
+}
+inline ::PROTOBUF_NAMESPACE_ID::int32 NotifyChatFileRsp::thread_id() const {
+  // @@protoc_insertion_point(field_get:message.NotifyChatFileRsp.thread_id)
+  return _internal_thread_id();
+}
+inline void NotifyChatFileRsp::_internal_set_thread_id(::PROTOBUF_NAMESPACE_ID::int32 value) {
+  
+  thread_id_ = value;
+}
+inline void NotifyChatFileRsp::set_thread_id(::PROTOBUF_NAMESPACE_ID::int32 value) {
+  _internal_set_thread_id(value);
+  // @@protoc_insertion_point(field_set:message.NotifyChatFileRsp.thread_id)
+}
+
 #ifdef __GNUC__
   #pragma GCC diagnostic pop
 #endif  // __GNUC__
+// -------------------------------------------------------------------
+
+// -------------------------------------------------------------------
+
 // -------------------------------------------------------------------
 
 // -------------------------------------------------------------------

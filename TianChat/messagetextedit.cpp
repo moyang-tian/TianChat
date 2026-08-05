@@ -187,7 +187,7 @@ void MessageTextEdit::insertFiles(const QString& url) {
 
     if (total_size > max_size)
     {
-        QMessageBox::information(this, "提示", "发送的文件大小不能大于100M");
+        QMessageBox::information(this, "提示", "发送的文件大小不能大于2G");
         return;
     }
 

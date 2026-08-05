@@ -43,6 +43,7 @@ public:
 	void AsyncReadHead(int total_len);
 	void NotifyOffline(int uid);
 	void NotifyChatImgRecv(const ::message::NotifyChatImgReq* request);
+	void NotifyChatFileRecv(const ::message::NotifyChatFileReq* request);
 	//判断心跳是否过期
 	bool IsHeartbeatExpired(std::time_t& now);
 	//更新心跳

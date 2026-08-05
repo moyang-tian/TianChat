@@ -79,6 +79,14 @@ void ChatThreadData::UpdateProgress(std::shared_ptr<MsgInfo> msg) {
         img_chat_data->_msg_info->_rsp_size = msg->_rsp_size;
         img_chat_data->_msg_info->_current_size = msg->_current_size;
     }
+
+
+    //更新进度信息,根据消息类型转化为具体类型
+    if (msg->_msg_type == MsgType::FILE_MSG) {
+        auto file_chat_data = std::dynamic_pointer_cast<FileChatData>(iter.value());
+        file_chat_data->_msg_info->_rsp_size = msg->_rsp_size;
+        file_chat_data->_msg_info->_current_size = msg->_current_size;
+    }
 }
 
 void ChatThreadData::SetLastMsgId(int msg_id)
