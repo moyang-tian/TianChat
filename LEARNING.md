@@ -161,3 +161,50 @@
 ## 2026-08-05 本地资源路径
 
 - **已核验**：`FileTcpMgr::CopyFile(src_path, dst_path, dst_dir)` 在上传完成 ACK 路径中，将用户最初选择的任意本地文件路径复制到应用的聊天历史资源目录 `AppDataLocation/user/<uid>/chatimg/<sender>/<unique_name>`；它不是从 ResourceServer 下载。接收端下载则直接按 `MsgInfo::_text_or_url + "/" + name` 打开本地目标文件并以写入/追加方式落盘，不经过 `CopyFile`：`TianChat/filetcpmgr.cpp::CopyFile()`、文件下载 handler。
+
+## 2026-08-05 资源消息头像修复
+
+- **当前进度**：普通文件已验证能写入目标存储路径；图片和文件通知导致的错误头像已定位并修复，待双客户端重新联调确认下载完成后的头像刷新表现。
+- **已掌握内容**：`FileBubble` 只作为 `ChatItemBase` 的气泡内容，不管理头像。资源通知经 `ChatDialog::slot_img_chat_msg()` 或 `slot_file_chat_msg()` 调用 `ChatPage::AppendOtherMsg()`；对方头像由该函数创建的 `ChatItemBase` 的图标标签加载：`D:\workSpace\project\TianChat\chatdialog.cpp:306-327`、`D:\workSpace\project\TianChat\chatpage.cpp:201-319`、`D:\workSpace\project\TianChat\chatitembase.cpp:61-64`。
+- **本次错误理解及修正**：截图中的头像错误不是 `FileBubble` 渲染问题。`AppendOtherMsg()` 的对方分支虽已通过 `msg->GetSendUid()` 找到 `friend_info`，却错误使用自己的 `_icon`、自己的头像目录和 `self_icon` 请求类型；这会使图片和文件通知显示或下载自己的头像。现已改为发送者目录、`friend_info->_icon` 和 `other_icon`：`D:\workSpace\project\TianChat\chatpage.cpp:244-283`。
+- **本次使用的文件和函数**：`TianChat/chatpage.cpp::AppendOtherMsg()`、`SetSelfIcon()`、`LoadHeadIcon()`；`TianChat/chatdialog.cpp::slot_img_chat_msg()`、`slot_file_chat_msg()`；`TianChat/filetcpmgr.cpp` 的头像下载完成分支；`TianChat/chatitembase.cpp::setUserIcon()`。
+- **遗留疑问**：`FileTcpMgr` 的 `other_icon` 下载完成后当前未发出刷新标签的信号；首次缺失头像在下载完成的同一轮界面中是否立刻替换，仍需双客户端运行验证：`D:\workSpace\project\TianChat\filetcpmgr.cpp` 的 `ID_DOWN_LOAD_FILE_RSP` handler。
+- **下一步建议**：重新登录两个测试账号，分别发送一张图片和一个文件，确认接收端资源消息使用发送者头像；若首次仍保留占位头像，再补 `other_icon` 的标签刷新路径。
+- **考核结果**：本轮为缺陷定位与修复，不新增学习模块掌握标记。
+
+## 2026-08-05 文件建记录日志编码核验
+
+- **当前进度**：ChatServer 的 `receive data is` 日志中中文本地路径显示为“鍥剧伒...”属于待发送 UTF-8 JSON 被 Windows GBK 控制台错误显示，不能据此认定网络中的路径已损坏。
+- **已核验内容**：客户端把 `QString` 放入 `QJsonObject` 后调用 `QJsonDocument::toJson()` 发出文件建记录请求；ChatServer 的 `CSession` 直接用 `std::cout` 输出原始字节。`DealChatFileMsg()` 只读取发送者、接收者、MD5、唯一文件名和会话元数据，不读取或回传 `text_or_url`；客户端收到 1050 后从 `UserMgr` 按唯一文件名取回原始 `MsgInfo`，再以其 `_text_or_url` 打开本地文件并发送 1041 首块：`D:\workSpace\project\TianChat\chatpage.cpp:653-667`、`D:\workSpace\project\ChatServer\CSession.cpp:116-123`、`D:\workSpace\project\ChatServer\LogicSystem.cpp:974-1021`、`D:\workSpace\project\TianChat\tcpmgr.cpp:1002-1070`。
+- **遗留疑问**：用户随后澄清当前异常是图片而非普通文件。待核验客户端是否收到 1036、ResourceServer 是否收到 1041/回 1042，以及完成后的图片通知是否到达接收端。
+- **下一步建议**：一次发送图片后按顺序收集客户端的 `handle id is 1036`、`Receive create private chat rsp Success`、`handle id is 1042` 或 `file info sync failed`，以及 ResourceServer 的 1041 与写入/回包日志；据第一个缺失节点再修复。图片的首块构造见 `D:\workSpace\project\TianChat\tcpmgr.cpp:850-958`，ResourceServer 1041 处理见 `D:\workSpace\project\ResourceServer\LogicWorker.cpp:569-668`。
+- **调试方式**：接收端由 Visual Studio 启动时，在 `TianChat/tcpmgr.cpp:1075` 的 `ID_NOTIFY_IMG_CHAT_MSG_REQ` handler 设置断点；若命中，再在 `TianChat/filetcpmgr.cpp:910` 的 `ID_IMG_CHAT_DOWN_RSP` handler 设置断点。第一个未命中的断点定位通知或下载的上游断点。
+- **考核结果**：本轮为链路诊断，不新增学习模块掌握标记。
+
+## 2026-08-05 图片通知阻断复核
+
+- **已确认阻断原因**：接收账号 `1002` 的运行中 Redis 映射 `uip_1002` 当前为 `chatserver1`。登录逻辑把 `SelfServer.Name` 写入该键：`D:\workSpace\project\ChatServer\LogicSystem.cpp:202-248`。但 `D:\workSpace\project\ResourceServer\config.ini:30-36` 只配置了 `chatserver2` 的主机和 gRPC 端口；`ChatServerGrpcClient` 仍会为缺少地址的 `chatserver1` 建立连接池：`D:\workSpace\project\ResourceServer\ChatServerGrpcClient.cpp:79-88`。资源完成时会按 Redis 值调用 `NotifyChatImgMsg(message_id, "chatserver1")`，但其返回结果未被检查：`D:\workSpace\project\ResourceServer\FileWorker.cpp:428-456`。因此图片写入成功、发送端收到 `1038`，但通知不能到达接收端 `ID_NOTIFY_IMG_CHAT_MSG_REQ` handler：`D:\workSpace\project\TianChat\tcpmgr.cpp:1075`。
+- **下一步建议**：在 ResourceServer 运行配置补齐 `[chatserver1]`，使用 ChatServer1 当前 RPC 端口 `50055`，重启 ResourceServer 后再发送全新图片验证接收端 `1039` 断点；不要只重启客户端。
+
+## 2026-08-05 历史资源显示时序复核
+
+- **已确认问题**：实时图片/文件通知与历史加载是两条不同路径。实时资源在 `ChatDialog::slot_img_chat_msg()` / `slot_file_chat_msg()` 中先加入会话数据、再立刻调用 `ChatPage::AppendOtherMsg()` 创建气泡：`D:\workSpace\project\TianChat\chatdialog.cpp:306-328`。历史加载在 `TcpMgr` 解析 `ID_LOAD_CHAT_MSG_RSP` 时，遇到本地缺失资源会先创建下载占位对象并立刻异步请求资源：`D:\workSpace\project\TianChat\tcpmgr.cpp:748-758`、`:794-804`、`CreatePlaceholderImgMsgL()` / `CreatePlaceholderFileMsgL()`（`:1227-1285`）；随后才通过 `sig_load_chat_msg` 交给 `ChatDialog` 聚合：`:846-847`、`D:\workSpace\project\TianChat\chatdialog.cpp:454-501`。聊天页的 `_base_item_map` 只会在之后 `SetChatData()` 调用 `AppendChatMsg()` 时建立：`D:\workSpace\project\TianChat\chatpage.cpp:39-64`、`:67-199`。
+- **直接后果**：若历史资源在页面建立气泡前下载完成，`ChatPage::DownloadFileFinished()` 会先查 `_base_item_map`，查不到就直接返回：`D:\workSpace\project\TianChat\chatpage.cpp:414-422`。因此它既没有更新页面，也没有把下载后的图片 `QPixmap` 或文件系统图标写回 `ChatDataBase` 中共享的 `MsgInfo`（真正的回写语句在 `:424-465`），之后页面仍只能显示下载前的占位图。实时路径通常已存在气泡，所以不触发此问题。
+- **修复方向（待用户实施）**：将 `DownloadFileFinished()` 中对会话数据和 `MsgInfo::_preview_pix`、完成状态、已传输大小的更新移到 `_base_item_map` 查找之前；地图命中时再额外刷新当前 `PictureBubble` 或 `FileBubble`。这样页面尚未创建时也能保存正确预览，稍后 `SetChatData()` 会从已更新的 `MsgInfo` 渲染。
+- **本轮使用的文件和函数**：`TianChat/tcpmgr.cpp::ID_LOAD_CHAT_MSG_RSP`、`CreatePlaceholderImgMsgL()`、`CreatePlaceholderFileMsgL()`；`TianChat/chatdialog.cpp::slot_load_chat_msg()`、`slot_download_finish()`；`TianChat/chatpage.cpp::SetChatData()`、`AppendChatMsg()`、`DownloadFileFinished()`；`TianChat/filetcpmgr.cpp::ID_IMG_CHAT_DOWN_RSP`、`ID_FILE_CHAT_DOWN_RSP`。
+
+## 2026-08-05 空历史记录崩溃复核
+
+- **已确认原因**：用户清空 `chat_message` 后，`ChatServer2::MysqlDao::LoadChatMsg()` 的查询结果 `page_res->messages` 为空。该函数仍在 `D:\workSpace\project\ChatServer2\MysqlDao.cpp:925` 无条件调用 `page_res->messages.back().message_id`，Debug STL 因空 `vector` 调用 `back()` 触发断言。客户端因此一直停留在“正在加载聊天列表”。
+- **对照事实**：ChatServer1 的同名函数在 `D:\workSpace\project\ChatServer\MysqlDao.cpp:925-930` 已先用 `if (!page_res->messages.empty())` 判断，空结果时把 `next_cursor` 设为 `0`；ChatServer2 缺少同等分支。这是两个聊天节点实现漂移，不是 ResourceServer、图片显示或数据库删除操作本身的问题。
+- **修复方向（待用户实施）**：将 ChatServer1 的空判断语义同步到 ChatServer2：仅在 `messages` 非空时调用 `back()`，否则设置 `next_cursor = 0`。之后重新编译并启动 ChatServer2。
+- **本轮使用的文件和函数**：`ChatServer2/MysqlDao.cpp::LoadChatMsg()`、`ChatServer2/LogicSystem.cpp::LoadChatMsg()`；对照 `ChatServer/MysqlDao.cpp::LoadChatMsg()`。
+
+## 2026-08-05 LoadChatMsg 函数学习
+
+- **函数职责**：`MysqlDao::LoadChatMsg(thread_id, last_message_id, page_size)` 负责按会话和消息游标从 `chat_message` 查询一页记录，组装 `PageResult` 返回；它不负责 JSON、网络发送或 UI：`D:\workSpace\project\ChatServer2\MysqlDao.cpp:871-941`。
+- **分页规则**：SQL 使用 `message_id > last_message_id` 和 `ORDER BY message_id ASC`。实际查询数量是 `page_size + 1`；多出的第 `page_size + 1` 条只用于判断 `load_more`，随后从 `messages` 尾部移除。最后一条保留下来的消息 ID 写入 `next_cursor`，供下一次请求继续查询：`:887-903`、`:920-930`。
+- **调用链**：`ChatServer2::LogicSystem::LoadChatMsg()` 以 `page_size = 10` 调用 DAO，并将 `next_cursor`、`load_more` 和消息数组序列化回客户端：`D:\workSpace\project\ChatServer2\LogicSystem.cpp:879-919`。客户端 `ChatDialog::slot_load_chat_msg()` 收到后加入当前 `ChatThreadData`；若 `load_more` 为真，则用 `GetLastMsgId()` 作为下一次查询游标：`D:\workSpace\project\TianChat\chatdialog.cpp:454-501`。
+- **空结果语义**：没有消息不是数据库异常，函数应返回非空 `PageResult`，`messages` 为空、`load_more=false`、`next_cursor=0`。ChatServer2 旧实现无条件 `messages.back()`，已补为空判断；否则清空聊天记录后会触发 Debug STL 的空 vector 断言。
+- **本轮理解重点**：`page_size + 1` 是判断是否还有下一页的技术手段，`next_cursor` 是消息 ID 游标，不是页码；数据库删除记录造成的 ID 间隙不会影响 `message_id > cursor` 的查询。
+- **考核结果**：本轮完成函数讲解，未将分页模块标记为用户已掌握；下一步只检查用户能否用一个包含 23 条记录的例子复述三次查询的消息范围和游标变化。

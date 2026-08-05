@@ -258,9 +258,8 @@ void ChatPage::AppendOtherMsg(std::shared_ptr<ChatDataBase> msg) {
         else {
             // 如果是用户上传的头像，获取存储目录
             QString storageDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-            auto uid = UserMgr::GetInstance()->GetUid();
-            QDir avatarsDir(storageDir + "/user/" + QString::number(uid) + "/avatars");
-            auto file_name = QFileInfo(self_info->_icon).fileName();
+            QDir avatarsDir(storageDir + "/user/" + QString::number(msg->GetSendUid()) + "/avatars");
+            auto file_name = QFileInfo(friend_info->_icon).fileName();
             // 确保目录存在
             if (avatarsDir.exists()) {
                 QString avatarPath = avatarsDir.filePath(file_name); // 获取上传头像的完整路径
@@ -271,7 +270,7 @@ void ChatPage::AppendOtherMsg(std::shared_ptr<ChatDataBase> msg) {
                 else {
                     qWarning() << "无法加载上传的头像：" << avatarPath;
                     auto icon_label = pChatItem->getIconLabel();
-                    LoadHeadIcon(avatarPath, icon_label, file_name, "self_icon");
+                    LoadHeadIcon(avatarPath, icon_label, file_name, "other_icon");
                 }
             }
             else {
@@ -280,7 +279,7 @@ void ChatPage::AppendOtherMsg(std::shared_ptr<ChatDataBase> msg) {
                 avatarsDir.mkpath(".");
                 auto icon_label = pChatItem->getIconLabel();
                 QString avatarPath = avatarsDir.filePath(file_name);
-                LoadHeadIcon(avatarPath, icon_label, file_name, "self_icon");
+                LoadHeadIcon(avatarPath, icon_label, file_name, "other_icon");
             }
         }
 

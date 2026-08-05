@@ -922,7 +922,12 @@ std::shared_ptr<PageResult> MysqlDao::LoadChatMsg(int thread_id, int last_messag
 			page_res->load_more = true;
 		}
 
-		page_res->next_cursor = page_res->messages.back().message_id;
+		if (!page_res->messages.empty()) {
+			page_res->next_cursor = page_res->messages.back().message_id;
+		}
+		else {
+			page_res->next_cursor = 0;
+		}
 
 		return page_res;
 	}
