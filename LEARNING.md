@@ -5,10 +5,10 @@
 ## 当前进度
 
 - **学习范围**：TianChat 源码学习，不处理博客、博客工具、页面结构或无关重构。
-- **当前阶段**：图片文件传输链路已完成初步学习；这不代表整个客户端已经掌握。
-- **当前断点**：普通文件 `FILE_MSG` 的发送、ChatServer 建立聊天记录、ResourceServer 上传、完成通知和接收端 1057/1058 下载链路已经在源码中接通；当前重点是理解单块文件的 1041 首块通知分流、失败状态和发送/接收状态如何收敛。
-- **学习方式**：交替答疑；先开卷定位源码，再让用户用自己的话复述。已通过的机械细节不重复追问，每轮最多一个理解检查问题。
-- **下一步**：先学习并确认接收端从 1059 通知到 1057 下载请求、1058 分块写文件和 `DownloadFileFinished()` 更新气泡的完整数据流；之后再决定是否进入源码修复。未明确要求前不修改 TianChat 源码。
+- **当前阶段**：进入文件传输逻辑完善与联调阶段；主链路已完成初步学习，后续以当前源码审查、编译和运行回归为主。
+- **当前断点**：`ChatThreadData::DownloadFileFinished()` 已开始负责后台会话的下载完成状态和预览图更新，`ChatDialog::slot_download_finish()` 已在当前会话判断前调用它；当前需要完成静态审查并验证当前会话、后台会话的图片/文件显示。
+- **学习方式**：实现审查与联调优先。用户自己修改源码，我负责定位问题、解释数据流和给出最小修改方向；不重复追问已经掌握的函数细节。
+- **下一步**：先检查当前修改能否编译，确认 `DownloadFileFinished()` 的图片/文件分支、空指针和 UI 刷新职责；然后进行图片、普通文件、历史资源和后台会话回归。失败状态、重试和资源命名统一放在主链路稳定后处理。
 
 ## 已掌握或已核验内容
 
@@ -200,6 +200,16 @@
 - **修复方向（待用户实施）**：将 ChatServer1 的空判断语义同步到 ChatServer2：仅在 `messages` 非空时调用 `back()`，否则设置 `next_cursor = 0`。之后重新编译并启动 ChatServer2。
 - **本轮使用的文件和函数**：`ChatServer2/MysqlDao.cpp::LoadChatMsg()`、`ChatServer2/LogicSystem.cpp::LoadChatMsg()`；对照 `ChatServer/MysqlDao.cpp::LoadChatMsg()`。
 
+### 修复后核验
+
+- **已确认源码修复**：`D:\workSpace\project\ChatServer2\MysqlDao.cpp:925-930` 当前已在 `messages` 非空时才读取 `back()`，空结果写入 `next_cursor = 0`。静态上已消除空聊天记录导致的 STL 断言；尚待重新编译 ChatServer2 并用空 `chat_message` 数据库完成登录回归。
+- **下一项实现建议**：回归通过后，处理 `TianChat/chatpage.cpp::DownloadFileFinished()` 先检查 `_base_item_map`、后回写共享 `MsgInfo` 的历史下载竞态。应先更新 `ImgChatData/FileChatData` 的预览和完成状态，再按气泡是否存在决定是否立即刷新 UI。
+
+### 运行回归结果
+
+- **已验证**：用户反馈 ChatServer2 空历史记录场景现在完全正常，说明 `LoadChatMsg()` 的空 vector 边界修复已通过实际运行回归，不再停留在“正在加载聊天列表”。
+- **当前断点**：下一步进入历史图片/文件下载完成后的 `DownloadFileFinished()` 时序修复；该问题不会影响实时收发，但可能导致历史占位资源下载完成后无法更新预览。
+
 ## 2026-08-05 LoadChatMsg 函数学习
 
 - **函数职责**：`MysqlDao::LoadChatMsg(thread_id, last_message_id, page_size)` 负责按会话和消息游标从 `chat_message` 查询一页记录，组装 `PageResult` 返回；它不负责 JSON、网络发送或 UI：`D:\workSpace\project\ChatServer2\MysqlDao.cpp:871-941`。
@@ -208,3 +218,61 @@
 - **空结果语义**：没有消息不是数据库异常，函数应返回非空 `PageResult`，`messages` 为空、`load_more=false`、`next_cursor=0`。ChatServer2 旧实现无条件 `messages.back()`，已补为空判断；否则清空聊天记录后会触发 Debug STL 的空 vector 断言。
 - **本轮理解重点**：`page_size + 1` 是判断是否还有下一页的技术手段，`next_cursor` 是消息 ID 游标，不是页码；数据库删除记录造成的 ID 间隙不会影响 `message_id > cursor` 的查询。
 - **考核结果**：本轮完成函数讲解，未将分页模块标记为用户已掌握；下一步只检查用户能否用一个包含 23 条记录的例子复述三次查询的消息范围和游标变化。
+
+### 本轮理解检查
+
+- **已掌握**：用户正确说明 `page_size + 1` 的目的：服务端最多向客户端返回 `page_size` 条消息，但额外读取一条以判断是否存在下一页；读取到第 11 条时设置 `load_more=true` 并删掉该条，读取不超过 10 条时说明当前游标之后没有更多记录。
+- **补充要点**：下一次查询使用的是实际保留并返回的最后一条消息 ID，即 `messages.back().message_id`，不是被 `pop_back()` 删除的探测记录；这样不会跳过消息。
+- **考核结果**：用户已通过 `LoadChatMsg()` 分页探测机制的理解检查；尚未单独考查空结果与三页游标的完整推演。
+## 2026-08-06 下载完成时的内存消息状态
+
+- **已确认**：客户端不是把数据库中的全部历史消息永久缓存到内存，而是由 `ChatThreadData::_msg_map` 保存当前客户端已加载的会话消息；`ChatPage::SetChatData()` 后续会遍历这些消息创建气泡：`D:\workSpace\project\TianChat\userdata.h:296-297`、`D:\workSpace\project\TianChat\chatpage.cpp:39-64`。
+- **已确认**：`ChatDialog::slot_download_finish()` 调用 `ChatThreadData::UpdateProgress()` 时，当前实现只同步 `_rsp_size` 和 `_current_size`，不会同步 `_preview_pix` 或 `TransferState::Completed`：`D:\workSpace\project\TianChat\chatdialog.cpp:1148-1164`、`D:\workSpace\project\TianChat\userdata.cpp:70-90`。
+- **当前理解**：若 `ChatPage::DownloadFileFinished()` 在气泡尚未创建时先因 `_base_item_map` 查找失败而返回，下载文件本身可能已经落盘，但内存中的消息对象可能只更新了进度，仍保留占位预览或旧传输状态。因此应先更新 `ImgChatData/FileChatData` 的共享 `MsgInfo`，再决定是否刷新气泡：`D:\workSpace\project\TianChat\chatpage.cpp:414-466`。
+- **我的错误理解**：不能简单说“所有消息都会缓存到内存”；准确说法是当前客户端已加载的会话消息会缓存，完整历史仍由 ChatServer 数据库保存。
+- **考核结果**：已理解“会话数据缓存”和“气泡 UI 映射”是两层对象，下载完成处理不能让 UI 气泡是否存在决定消息数据是否更新；当前源码已将图片和文件的 `MsgInfo` 更新放到 `_base_item_map` 查找之前，气泡存在时再刷新 UI。
+## 2026-08-06 当前会话与后台会话边界
+
+- **已确认**：`ChatPage::_base_item_map` 只保存当前 `ChatPage` 正在显示的会话气泡；`SetChatData()` 切换会话时会清空并重新创建映射：`D:\workSpace\project\TianChat\chatpage.cpp:39-64`。
+- **待处理问题**：`ChatDialog::slot_download_finish()` 先调用只更新 `_rsp_size` 和 `_current_size` 的 `UpdateProgress()`，随后在 `D:\workSpace\project\TianChat\chatdialog.cpp:1158-1160` 判断当前线程；后台会话会直接返回，因此不会进入 `ChatPage::DownloadFileFinished()` 更新 `_preview_pix` 和 `Completed`。当前对 `DownloadFileFinished()` 的调整已覆盖当前会话的气泡竞态，但后台会话的完成状态同步仍待处理。
+
+## 2026-08-06 下载完成函数职责划分
+
+- **已确认**：不应全局删除 `ChatThreadData::UpdateProgress()`。上传进度和普通下载进度仍在 `ChatDialog::slot_update_upload_progress()`、`slot_update_download_progress()` 中调用它；只有 `slot_download_finish()` 应改为调用独立的下载完成更新函数：`D:\workSpace\project\TianChat\chatdialog.cpp:1110-1146`、`:1148-1165`。
+- **设计结论**：下载完成更新函数应负责把图片或文件图标写入 `_preview_pix`，设置 `TransferState::Completed`，并同步 `_current_size`、`_rsp_size`；之后再根据是否为当前会话决定是否刷新气泡。这样后台会话也能保存完整消息状态，切换会话后可用正确预览图创建气泡。
+- **命名建议**：若函数包含上述全部职责，推荐 `UpdateDownloadResult()` 或 `UpdateDownloadFinished()`；若只负责设置 `_preview_pix`，才适合命名为 `UpdatePreview()`。
+
+## 2026-08-06 下载完成预览更新实现核验
+
+- **已确认**：`ChatThreadData::UpdatePreviewPicture()` 的职责方向正确，但当前实现仍不完整：文件分支误写为 `MsgType::IMG_MSG`，应为 `MsgType::FILE_MSG`；当前源码中图片预览赋值语句也尚未完成：`D:\workSpace\project\TianChat\userdata.cpp:92-106`。
+- **重要修正**：函数已经通过 `_msg_map` 找到了实际会话消息，因此应将更新写入 `iter.value()` 动态转换得到的 `ImgChatData/FileChatData::_msg_info`，不能只修改传入的 `msg` 后闲置查找结果。这样才能保证后台会话缓存的消息状态被更新：`D:\workSpace\project\TianChat\userdata.h:265-298`。
+- **当前设计取舍**：图片使用 `QPixmap(file_path)`，文件使用 `QFileIconProvider` 生成系统图标；两者预览外观暂时不一致，文件名和完整文件预览的统一留作后续改进。当前先保证下载完成状态、大小和预览对象能正确写入会话数据。
+
+## 2026-08-06 FileBubble 下载完成刷新
+
+- **已确认**：`ChatPage::DownloadFileFinished()` 先从当前会话模型取得 `FileChatData`，再查找 `_base_item_map` 中对应的 `ChatItemBase`，最后调用 `file_bubble->setDownloadFinish(file_data->_msg_info)`；这条语句把模型层已更新的共享 `MsgInfo` 传给当前文件气泡：`D:\workSpace\project\TianChat\chatpage.cpp:440-458`、`D:\workSpace\project\TianChat\userdata.h:236-249`。
+- **已确认**：`FileBubble::setDownloadFinish()` 不负责下载或查找消息，只负责刷新控件：进度条设为 100、状态设为 `Completed`、读取 `msg->_preview_pix` 更新图片标签、重新计算尺寸并刷新覆盖图标：`D:\workSpace\project\TianChat\filebubble.cpp:185-196`。
+- **状态协作**：`setState()` 同时更新气泡自己的 `m_state` 和气泡已经通过 `setMsgInfo()` 绑定的 `_msg_info`，并控制进度条显隐及完成覆盖图标：`D:\workSpace\project\TianChat\filebubble.cpp:128-156`、`:159-182`。因此该调用属于“把完成结果同步到 UI”，不是再次更新传输模型。
+
+## 2026-08-06 FileBubble 覆盖层状态机
+
+- **已确认**：`FileBubble::updateIconOverlay()` 只把 `m_state` 映射为可执行动作图标：`Downloading/Uploading` 显示暂停图标，`Paused` 显示播放图标，`Failed` 显示下载/重试图标，`None/Completed` 隐藏覆盖层：`D:\workSpace\project\TianChat\filebubble.cpp:229-253`。
+- **调用链**：`setState()` 修改状态后调用 `updateIconOverlay()`；`ClickableLabel::paintEvent()` 再根据 `m_showOverlay` 绘制半透明遮罩和居中图标。覆盖层不改变 `m_picLabel` 保存的原始图片：`D:\workSpace\project\TianChat\filebubble.cpp:128-156`、`D:\workSpace\project\TianChat\ClickableLabel.cpp:39-65`。
+- **交互关系**：覆盖层只是视觉提示，真正的点击动作在 `onFileClicked()`：传输中发出暂停信号，暂停时发出恢复信号，失败时发出重试/恢复信号：`D:\workSpace\project\TianChat\filebubble.cpp:198-227`。
+
+## 2026-08-06 文件预览图显示路径
+
+- **生成阶段**：发送前由 `MessageTextEdit::getFileIconPixmap()` 生成“系统文件图标、文件名和大小”的 `QPixmap`，保存到 `MsgInfo::_preview_pix`：`D:\workSpace\project\TianChat\messagetextedit.cpp:285-322`。
+- **首次显示阶段**：创建 `FileBubble` 时，构造函数接收 `MsgInfo::_preview_pix`，缩放后调用 `m_picLabel->setPixmap(pix)`；`m_picLabel` 是 `ClickableLabel`，继承自 `QLabel`，因此它负责显示文件预览图：`D:\workSpace\project\TianChat\filebubble.cpp:10-35`、`D:\workSpace\project\TianChat\chatpage.cpp:91-95`。
+- **下载完成阶段**：`ChatThreadData::DownloadFileFinished()` 更新文件的系统图标到 `_preview_pix`，随后 `FileBubble::setDownloadFinish()` 再次调用 `m_picLabel->setPixmap(pix)`，把占位图替换为下载完成后的预览：`D:\workSpace\project\TianChat\filebubble.cpp:185-196`。
+- **覆盖层区别**：`updateIconOverlay()` 不负责显示文件预览图，只由 `ClickableLabel::paintEvent()` 在原图上额外绘制暂停、继续或重试图标：`D:\workSpace\project\TianChat\ClickableLabel.cpp:39-65`。
+
+- **显示时机**：`m_picLabel->setPixmap(pix)` 会立即替换 `QLabel` 保存的图片并请求重绘；实际绘制在 Qt 事件循环触发 `ClickableLabel::paintEvent()` 时完成。当前控件已经加入气泡布局并显示时，下一次界面重绘即可看到新图片；若控件尚未显示，图片会先保存，控件显示后再绘制。
+- **补充**：图片更新不需要额外手动调用 `update()`；`ClickableLabel::setIconOverlay()` 和 `showIconOverlay()` 中的 `update()` 只用于覆盖层图标或显示开关变化。`update()` 是异步请求重绘，不是立即执行绘制。
+
+## 2026-08-06 下一步完善顺序
+
+- **当前决策**：先为文件消息补充独立的原始文件名字段，再建设完整日志系统。文件名直接影响接收端和历史消息的用户可见结果；日志系统主要改善排查效率，可以后置。
+- **字段边界**：不能用原始文件名替换 `unique_name`。当前 `unique_name` 同时用于资源文件名、传输任务查找和服务器资源定位：`D:\workSpace\project\TianChat\global.h:197-208`、`D:\workSpace\project\TianChat\chatpage.cpp:622-656`、`D:\workSpace\project\ChatServer\LogicSystem.cpp:974-1012`。应新增类似 `original_name`/`display_name` 的字段，保留 `unique_name` 的现有协议和存储语义。
+- **最小实现链路**：`MessageTextEdit::insertFileFromUrl()` 保存原始文件名，客户端发送文件消息时携带该字段，ChatServer 保存并在历史加载/文件通知中返回，客户端构造 `FileChatData` 后交给 `FileBubble` 展示。当前发送端已经在 `D:\workSpace\project\TianChat\messagetextedit.cpp:208-210` 得到 `origin_name`，但 `MsgInfo` 构造函数只接收 `unique_name`：`D:\workSpace\project\TianChat\global.h:197-208`。
+- **日志安排**：在文件名字段链路完成并通过发送、接收、历史加载回归后，再统一设计日志级别、输出位置和关键字段；当前联调继续使用已有 `qDebug`、`qWarning` 和服务端标准输出即可。日志系统的具体方案待后续源码核验。

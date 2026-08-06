@@ -1,5 +1,7 @@
 ﻿#include "userdata.h"
 #include <memory>
+#include <QPixmap>
+#include <QFileIconProvider>
 
 SearchInfo::SearchInfo(int uid, QString name,
     QString nick, QString desc, int sex, QString icon):_uid(uid)
@@ -86,6 +88,37 @@ void ChatThreadData::UpdateProgress(std::shared_ptr<MsgInfo> msg) {
         auto file_chat_data = std::dynamic_pointer_cast<FileChatData>(iter.value());
         file_chat_data->_msg_info->_rsp_size = msg->_rsp_size;
         file_chat_data->_msg_info->_current_size = msg->_current_size;
+    }
+}
+
+void ChatThreadData::DownloadFileFinished(std::shared_ptr<MsgInfo> msg, QString file_path){
+    auto iter=_msg_map.find(msg->_msg_id);
+    if(iter==_msg_map.end()){
+        return;
+    }
+
+
+    if(msg->_msg_type==MsgType::IMG_MSG){
+        auto img_chat_data = std::dynamic_pointer_cast<ImgChatData>(iter.value());
+        auto msg_info=img_chat_data->_msg_info;
+        msg_info->_transfer_state=TransferState::Completed;
+        msg_info->_rsp_size = msg->_rsp_size;
+        msg_info->_current_size = msg->_current_size;
+        msg_info->_preview_pix=QPixmap(file_path);
+
+        return;
+    }
+    if(msg->_msg_type==MsgType::FILE_MSG){
+        auto file_chat_data = std::dynamic_pointer_cast<FileChatData>(iter.value());
+        auto msg_info=file_chat_data->_msg_info;
+        msg_info->_transfer_state=TransferState::Completed;
+        msg_info->_rsp_size = msg->_rsp_size;
+        msg_info->_current_size = msg->_current_size;
+        QFileIconProvider provider;
+        QFileInfo file_info(file_path);
+        msg_info->_preview_pix=provider.icon(file_info).pixmap(40,40);
+
+        return;
     }
 }
 

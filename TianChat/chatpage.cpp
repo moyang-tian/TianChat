@@ -416,11 +416,6 @@ void ChatPage::DownloadFileFinished(std::shared_ptr<MsgInfo> msg_info, QString f
         return;
     }
 
-    auto iter = _base_item_map.find(msg_info->_msg_id);
-    if (iter == _base_item_map.end()) {
-        return;
-    }
-
     if (msg_info->_msg_type == MsgType::IMG_MSG) {
         auto chat_data_base = _chat_data->GetChatDataBase(msg_info->_msg_id);
         auto img_data = std::dynamic_pointer_cast<ImgChatData>(chat_data_base);
@@ -428,9 +423,10 @@ void ChatPage::DownloadFileFinished(std::shared_ptr<MsgInfo> msg_info, QString f
             return;
         }
 
-        img_data->_msg_info->_preview_pix = QPixmap(file_path);
-        img_data->_msg_info->_transfer_state = TransferState::Completed;
-        img_data->_msg_info->_current_size = img_data->_msg_info->_total_size;
+        auto iter = _base_item_map.find(msg_info->_msg_id);
+        if (iter == _base_item_map.end()) {
+            return;
+        }
 
         auto bubble = iter.value()->getBubble();
         auto pic_bubble = dynamic_cast<PictureBubble*>(bubble);
@@ -448,13 +444,10 @@ void ChatPage::DownloadFileFinished(std::shared_ptr<MsgInfo> msg_info, QString f
             return;
         }
 
-        QFileIconProvider provider;
-        QFileInfo file_info(file_path);
-
-        file_data->_msg_info->_preview_pix =
-            provider.icon(file_info).pixmap(40, 40);
-        file_data->_msg_info->_transfer_state = TransferState::Completed;
-        file_data->_msg_info->_current_size = file_data->_msg_info->_total_size;
+        auto iter = _base_item_map.find(msg_info->_msg_id);
+        if (iter == _base_item_map.end()) {
+            return;
+        }
 
         auto bubble = iter.value()->getBubble();
         auto file_bubble = dynamic_cast<FileBubble*>(bubble);

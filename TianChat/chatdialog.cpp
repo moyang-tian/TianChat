@@ -1151,9 +1151,7 @@ void ChatDialog::slot_download_finish(std::shared_ptr<MsgInfo> msg_info, QString
 		return;
 	}
 
-	//更新消息，其实不用更新，都是共享msg_info的一块内存，这里为了安全还是再次更新下
-
-	chat_data->UpdateProgress(msg_info);
+    chat_data->DownloadFileFinished(msg_info,file_path);
 
 	if (_cur_chat_thread_id != msg_info->_thread_id) {
 		return;
