@@ -6,9 +6,9 @@
 
 - **学习范围**：TianChat 源码学习，不处理博客、博客工具、页面结构或无关重构。
 - **当前阶段**：进入文件传输逻辑完善与联调阶段；主链路已完成初步学习，后续以当前源码审查、编译和运行回归为主。
-- **当前断点**：下载完成状态同步的主链路已完成静态核验；当前转到 `origin_name` 文件名链路，发送端已携带字段，ChatServer 文件分支、DAO 历史读取、实时通知和客户端历史/通知构造仍未全部接通。
+- **当前断点**：图片和普通文件的发送、ResourceServer 分块传输、接收端下载、历史消息加载、`origin_name`/`file_size` 预览链路已完成当前阶段实现；下一阶段转为端到端回归和失败/重试行为完善。
 - **学习方式**：实现审查与联调优先。用户自己修改源码，我负责定位问题、解释数据流和给出最小修改方向；不重复追问已经掌握的函数细节。
-- **下一步**：先检查当前修改能否编译，确认 `DownloadFileFinished()` 的图片/文件分支、空指针和 UI 刷新职责；然后进行图片、普通文件、历史资源和后台会话回归。失败状态、重试和资源命名统一放在主链路稳定后处理。
+- **下一步**：先完成客户端、ChatServer1、ResourceServer 的可重复编译和端到端回归，覆盖图片、普通文件、历史加载、切换会话、暂停/恢复和断线；确认主链路稳定后，再处理失败状态、重试、任务清理和 ChatServer2 同步，最后再建立统一日志系统。
 
 ## 已掌握或已核验内容
 
@@ -364,3 +364,28 @@
 
 - **已确认**：截图中的两条文件消息名称不同，分别是 `C++进度参考.pdf` 和 `01项目启动.pdf`，因此显示为 `828.13 KB` 与约 `1.17 MB` 不代表同一个文件传输前后大小不一致。
 - **源码事实**：`FormatFileSize()` 会按 1024 进制返回带单位的字符串，`CreateFilePreviewPixmap()` 会把该字符串绘制到预览图：`D:\workSpace\project\TianChat\global.cpp:42-64`、`:71-105`。如果运行界面确实只显示 `1.17` 而没有 `MB`，待核验运行的客户端是否为最新构建产物，或 `FileBubble` 显示时是否裁切了预览图。
+
+## 2026-08-06 文件传输阶段完成
+
+- **当前结论**：用户确认文件传输主逻辑已完成，后续工作从新增协议/字段转为联调回归和问题收敛。
+- **下一阶段重点**：先验证成功路径和会话边界，再验证暂停、断线、失败回包、重试和任务表清理；ChatServer2 暂按范围延后同步。
+- **考核结果**：文件传输主链路可进入回归阶段；失败恢复和双节点一致性仍未标记为已掌握或已完成。
+
+## 2026-08-06 暂停后继续上传异常
+
+- **已确认原因**：首次上传的 `BatchSend()` 将 `trans_size` 和 `total_size` 序列化为字符串：`D:\workSpace\project\TianChat\filetcpmgr.cpp:1370-1372`；暂停后 `slot_continue_upload_file()` 却直接把数值写入 JSON：`D:\workSpace\project\TianChat\filetcpmgr.cpp:1454-1456`。
+- **服务端证据**：ResourceServer 的 `ID_FILE_CHAT_CONTINUE_UPLOAD_REQ` 处理器使用 `root["total_size"].asString()` 和 `root["trans_size"].asString()`：`D:\workSpace\project\ResourceServer\LogicWorker.cpp:768-780`。当客户端发送 JSON 数字时，当前 JsonCpp 的 `asString()` 会抛出异常，异常最终被 Visual Studio 的 `GSHandlerCheck` 捕获并中断。
+- **最小修复方向**：让续传请求与首次上传保持同一协议类型，使用 `QString::number(...)` 序列化 `trans_size` 和 `total_size`；服务端后续再补充类型校验和错误回包，避免非法请求直接抛异常。
+
+## 2026-08-06 大文件拖入输入框卡顿
+
+- **已确认原因**：`MessageTextEdit::dropEvent()` 直接调用 `insertFromMimeData()`，拖放处理在 GUI 线程同步执行：`D:\workSpace\project\TianChat\messagetextedit.cpp:88-93`。
+- **普通文件路径**：`insertFiles()` 在插入预览前调用 `calculateFileHash(url)`，该函数以 1 MB 分块读取整个文件并计算 MD5，但没有切换到工作线程，因此大文件会持续阻塞 UI：`D:\workSpace\project\TianChat\messagetextedit.cpp:174-211`、`D:\workSpace\project\TianChat\global.cpp:109-126`。
+- **图片路径**：`insertImages()` 除了同步计算 MD5，还同步执行 `QImage image(url)` 解码原图，再进行缩放：`D:\workSpace\project\TianChat\messagetextedit.cpp:122-171`。
+- **修复方向**：后续应把 MD5 计算和大图解码移出 GUI 线程，并在完成后回到 GUI 线程插入预览和更新元数据；当前文件传输线程只负责点击发送后的网络传输，不能解决拖入时的同步计算卡顿。
+
+## 2026-08-06 客户端退出时控制台刷出大量字符
+
+- **已确认**：这些字符不是退出时新生成的乱码，而是文件下载响应中的 Base64 数据。`FileTcpMgr` 的 `readyRead` 回调会把完整 `messageBody` 输出，图片/文件下载响应 handler 也会把完整 `data` 输出：`D:\workSpace\project\TianChat\filetcpmgr.cpp:15-51`、`:910-912`、`:1028-1030`。
+- **退出时放大原因**：即使文件已经传输完成，最后一个下载响应仍携带最后一块 Base64 数据；`readyRead` 和下载响应 handler 在判断完成状态前就打印完整包，因此退出前处理最后一个已到达或排队的响应时仍会刷出大量字符。另一个独立问题是 `MainWindow` 析构函数只删除 UI：`D:\workSpace\project\TianChat\mainwindow.cpp:36-39`，`main.cpp` 也没有连接 `QCoreApplication::aboutToQuit` 来关闭两个 socket。
+- **修复方向**：调试日志只输出消息 ID、长度和必要元数据，不输出完整 Base64；退出流程再显式停止发送队列、关闭两个 socket，并等待网络线程结束。日志刷屏与文件传输协议本身是两个独立问题。

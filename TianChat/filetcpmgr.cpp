@@ -1452,8 +1452,8 @@ void FileTcpMgr::slot_continue_upload_file(QString unique_name) {
 		sendObj["name"] = msg_info->_unique_name;
 		sendObj["seq"] = msg_info->_seq;
 		msg_info->_current_size = buffer.size() + (msg_info->_seq - 1) * MAX_FILE_LEN;
-		sendObj["trans_size"] = msg_info->_current_size;
-		sendObj["total_size"] = msg_info->_total_size;
+        sendObj["trans_size"] = QString::number(msg_info->_current_size);
+        sendObj["total_size"] = QString::number(msg_info->_total_size);
 		sendObj["sender"] = msg_info->_sender;
 		sendObj["receiver"] = msg_info->_receiver;
 		sendObj["message_id"] = msg_info->_msg_id;
