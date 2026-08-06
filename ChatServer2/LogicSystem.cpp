@@ -13,6 +13,20 @@
 
 using namespace std;
 
+static uint64_t ParseFileSize(const Json::Value& value) {
+    const auto text = value.asString();
+    if (text.empty() || text.front() == '-') {
+        return 0;
+    }
+    try {
+        size_t parsed = 0;
+        const auto result = std::stoull(text, &parsed);
+        return parsed == text.size() ? result : 0;
+    } catch (const std::exception&) {
+        return 0;
+    }
+}
+
 LogicSystem::LogicSystem():_b_stop(false), _p_server(nullptr){
 	RegisterCallBacks();
 	_worker_thread = std::thread (&LogicSystem::DealMsg, this);
@@ -915,6 +929,8 @@ void LogicSystem::LoadChatMsg(std::shared_ptr<CSession> session,
 		chat_data["status"] = chat.status;
 		chat_data["msg_type"] = chat.msg_type;
 		chat_data["receiver"] = chat.recv_id;
+		chat_data["origin_name"] = chat.origin_name;
+        chat_data["file_size"] = std::to_string(chat.file_size);
 		rtvalue["chat_datas"].append(chat_data);
 	}
 
@@ -935,6 +951,8 @@ void LogicSystem::DealChatImgMsg(std::shared_ptr<CSession> session,
 	auto unique_id = root["unique_id"].asString();
 	auto chat_time = root["chat_time"].asString();
 	auto status = root["status"].asInt();
+	auto origin_name = root["origin_name"].asString();
+    auto file_size = ParseFileSize(root["total_size"]);
 
 	Json::Value  rtvalue;
 	rtvalue["error"] = ErrorCodes::Success;
@@ -959,11 +977,17 @@ void LogicSystem::DealChatImgMsg(std::shared_ptr<CSession> session,
 	chat_msg->content = unique_name;
 	chat_msg->status = MsgStatus::UN_UPLOAD;
 	chat_msg->msg_type = int(ChatMsgType::PIC);
+	chat_msg->origin_name = origin_name;
+    chat_msg->file_size = file_size;
 
 	//插入数据库
-	MysqlMgr::GetInstance()->AddChatMsg(chat_msg);
+	if (!MysqlMgr::GetInstance()->AddChatMsg(chat_msg)) {
+        rtvalue["error"] = ErrorCodes::CREATE_CHAT_FAILED;
+        rtvalue["message_id"] = 0;
+    } else {
+        rtvalue["message_id"] = chat_msg->message_id;
+    }
 
-	rtvalue["message_id"] = chat_msg->message_id;
 	Defer defer([this, &rtvalue, session]() {
 		std::string return_str = rtvalue.toStyledString();
 		session->Send(return_str, ID_IMG_CHAT_MSG_RSP);
@@ -986,6 +1010,8 @@ void LogicSystem::DealChatFileMsg(std::shared_ptr<CSession> session,
 	auto unique_id = root["unique_id"].asString();
 	auto chat_time = root["chat_time"].asString();
 	auto status = root["status"].asInt();
+    auto origin_name = root["origin_name"].asString();
+    auto file_size = ParseFileSize(root["total_size"]);
 
 	Json::Value  rtvalue;
 	rtvalue["error"] = ErrorCodes::Success;
@@ -1010,11 +1036,17 @@ void LogicSystem::DealChatFileMsg(std::shared_ptr<CSession> session,
 	chat_msg->content = unique_name;
 	chat_msg->status = MsgStatus::UN_UPLOAD;
 	chat_msg->msg_type = int(ChatMsgType::FILE);
+    chat_msg->origin_name = origin_name;
+    chat_msg->file_size = file_size;
 
 	//插入数据库
-	MysqlMgr::GetInstance()->AddChatMsg(chat_msg);
+	if (!MysqlMgr::GetInstance()->AddChatMsg(chat_msg)) {
+        rtvalue["error"] = ErrorCodes::CREATE_CHAT_FAILED;
+        rtvalue["message_id"] = 0;
+    } else {
+        rtvalue["message_id"] = chat_msg->message_id;
+    }
 
-	rtvalue["message_id"] = chat_msg->message_id;
 	Defer defer([this, &rtvalue, session]() {
 		std::string return_str = rtvalue.toStyledString();
 		session->Send(return_str, ID_FILE_CHAT_MSG_RSP);

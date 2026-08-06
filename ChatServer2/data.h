@@ -48,6 +48,8 @@ struct ChatMessage {
 	std::string chat_time;
 	int status;
 	int msg_type;
+	std::string origin_name;
+	uint64_t file_size = 0;
 };
 
 // 查询结果结构，增加next_cursor字段

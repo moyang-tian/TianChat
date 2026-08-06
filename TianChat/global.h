@@ -194,10 +194,10 @@ enum class TransferState {
 
 struct MsgInfo{
     MsgInfo() = default;
-    MsgInfo(MsgType msgtype, QString text_or_url, QPixmap pixmap, QString unique_name, qint64 total_size, QString md5)
+    MsgInfo(MsgType msgtype, QString text_or_url, QPixmap pixmap, QString unique_name, qint64 total_size, QString md5,QString origin_name="")
     :_msg_type(msgtype), _text_or_url(text_or_url), _preview_pix(pixmap),_unique_name(unique_name),_total_size(total_size),
         _current_size(0),_seq(1),_md5(md5), _last_confirmed_seq(0),_rsp_size(0), _transfer_state(TransferState::None),
-        _transfer_type(TransferType::None)
+        _transfer_type(TransferType::None),_origin_name(origin_name)
     {
         _max_seq = ((total_size + MAX_FILE_LEN - 1) / MAX_FILE_LEN);
     }
@@ -221,6 +221,7 @@ struct MsgInfo{
     TransferType  _transfer_type;   //文件类型, 上传或者下载
     int           _sender;          //发送者
     int           _receiver;        //接收者
+    QString _origin_name;         //原本的文件名
     
 };
 //声明为元对象类型
@@ -307,7 +308,11 @@ enum class ChatMsgType {
 
 extern QString generateUniqueFileName(const QString& originalName);
 
+extern QString FormatFileSize(qint64 size);
+
 extern QString generateUniqueIconName();
+
+extern QPixmap CreateFilePreviewPixmap(const QString &file_name,qint64 file_size);
 
 struct DownloadInfo {
     QString _name;

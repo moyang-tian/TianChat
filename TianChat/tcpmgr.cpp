@@ -738,6 +738,8 @@ void TcpMgr::initHandlers()
             int status = data["status"].toInt();
             int msg_type = data["msg_type"].toInt();
             int recv_id = data["receiver"].toInt();
+            QString origin_name=data["origin_name"].toString();
+            qint64 stored_file_size = data["file_size"].toVariant().toLongLong();
             if (msg_type == int(ChatMsgType::TEXT)) {
                 auto chat_data = std::make_shared<TextChatData>(msg_id, thread_id, ChatFormType::PRIVATE,
                     ChatMsgType::TEXT, msg_content, send_uid, status, chat_time);
@@ -755,7 +757,7 @@ void TcpMgr::initHandlers()
                     
                     CreatePlaceholderImgMsgL(img_path_str, msg_content,
                         msg_id, thread_id, send_uid, recv_id, status, chat_time,
-                        chat_datas);
+                        chat_datas,origin_name);
                     continue;
                 }
                 //如果文件存在
@@ -769,13 +771,13 @@ void TcpMgr::initHandlers()
                 if (pixmap.isNull()) {
                     CreatePlaceholderImgMsgL(img_path_str, msg_content,
                         msg_id, thread_id, send_uid, recv_id, status, chat_time,
-                        chat_datas);
+                        chat_datas,origin_name);
                         continue;
                 }
 
                 //说明图片加载正确，构建真实图片
                 auto  file_info = std::make_shared<MsgInfo>(MsgType::IMG_MSG, img_path_str,
-                    pixmap, msg_content, file_size, "");
+                    pixmap, msg_content, file_size, "",origin_name);
                 file_info->_msg_id = msg_id;
                 file_info->_sender = send_uid;
                 file_info->_receiver = recv_id;
@@ -801,7 +803,7 @@ void TcpMgr::initHandlers()
 
                     CreatePlaceholderFileMsgL(file_path_str, msg_content,
                                              msg_id, thread_id, send_uid, recv_id, status, chat_time,
-                                             chat_datas);
+                                             chat_datas, origin_name, stored_file_size);
                     continue;
                 }
                 //如果文件存在
@@ -811,22 +813,22 @@ void TcpMgr::initHandlers()
                 qint64 file_size = fileInfo.size();
                 //从文件路径加载QPixmap
 
-                QFileIconProvider iconProvider;
-                QIcon icon = iconProvider.icon(fileInfo);
-
-                // 转成 pixmap，用于 QLabel / QListWidgetItem 等显示
-                QPixmap pixmap = icon.pixmap(64, 64);
+                const QString display_name = origin_name.isEmpty()
+                    ? fileInfo.fileName() : origin_name;
+                const qint64 display_size = stored_file_size > 0
+                    ? stored_file_size : file_size;
+                QPixmap pixmap = CreateFilePreviewPixmap(display_name, display_size);
                 //如果图片加载失败，也是创建占位符，然后组织发送
                 if (pixmap.isNull()) {
                     CreatePlaceholderFileMsgL(file_path_str, msg_content,
                                              msg_id, thread_id, send_uid, recv_id, status, chat_time,
-                                             chat_datas);
+                                             chat_datas, origin_name, stored_file_size);
                     continue;
                 }
 
                 //说明图片加载正确，构建真实图片
                 auto  file_info = std::make_shared<MsgInfo>(MsgType::FILE_MSG, file_path_str,
-                                                           pixmap, msg_content, file_size, "");
+                                                           pixmap, msg_content, display_size, "",origin_name);
                 file_info->_msg_id = msg_id;
                 file_info->_sender = send_uid;
                 file_info->_receiver = recv_id;
@@ -1096,6 +1098,10 @@ void TcpMgr::initHandlers()
          auto img_name = jsonObj["img_name"].toString();
          auto total_size_str = jsonObj["total_size"].toString();
          auto total_size = total_size_str.toLongLong();
+         auto origin_name = jsonObj["origin_name"].toString();
+         if (origin_name.isEmpty()) {
+             origin_name = img_name;
+         }
          auto uid = UserMgr::GetInstance()->GetUid();
          //客户端存储聊天记录，按照如下格式存储C:\Users\secon\AppData\Roaming\llfcchat\chatimg\uid, uid为对方uid
          QString storageDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
@@ -1104,9 +1110,11 @@ void TcpMgr::initHandlers()
          //正常情况是找不到的，所以这里初始化一个文件信息放入UserMgr中管理
          if (!file_info) {
              //预览图先默认空白，md5为空
-             file_info = std::make_shared<MsgInfo>(MsgType::IMG_MSG, img_path_str, CreateLoadingPlaceholder(200, 200), img_name, total_size, "");
-             UserMgr::GetInstance()->AddTransFile(img_name, file_info);
-         }
+              file_info = std::make_shared<MsgInfo>(MsgType::IMG_MSG, img_path_str,
+                  CreateLoadingPlaceholder(200, 200), img_name, total_size, "", origin_name);
+              UserMgr::GetInstance()->AddTransFile(img_name, file_info);
+          }
+          file_info->_origin_name = origin_name;
 
          file_info->_msg_id = message_id;
          file_info->_sender = sender_id;
@@ -1171,6 +1179,10 @@ void TcpMgr::initHandlers()
         auto img_name = jsonObj["img_name"].toString();
         auto total_size_str = jsonObj["total_size"].toString();
         auto total_size = total_size_str.toLongLong();
+        auto origin_name = jsonObj["origin_name"].toString();
+        if (origin_name.isEmpty()) {
+            origin_name = img_name;
+        }
         auto uid = UserMgr::GetInstance()->GetUid();
         //客户端存储聊天记录，按照如下格式存储C:\Users\secon\AppData\Roaming\llfcchat\chatimg\uid, uid为对方uid
         QString storageDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
@@ -1179,9 +1191,13 @@ void TcpMgr::initHandlers()
         //正常情况是找不到的，所以这里初始化一个文件信息放入UserMgr中管理
         if (!file_info) {
             //预览图先默认空白，md5为空
-            file_info = std::make_shared<MsgInfo>(MsgType::FILE_MSG, img_path_str, CreateLoadingPlaceholder(200, 200), img_name, total_size, "");
+            file_info = std::make_shared<MsgInfo>(MsgType::FILE_MSG, img_path_str,
+                CreateFilePreviewPixmap(origin_name, total_size), img_name, total_size, "", origin_name);
             UserMgr::GetInstance()->AddTransFile(img_name, file_info);
         }
+        file_info->_origin_name = origin_name;
+        file_info->_total_size = total_size;
+        file_info->_preview_pix = CreateFilePreviewPixmap(origin_name, total_size);
 
         file_info->_msg_id = message_id;
         file_info->_sender = sender_id;
@@ -1226,8 +1242,9 @@ void TcpMgr::initHandlers()
 
 void TcpMgr::CreatePlaceholderImgMsgL(QString img_path_str, QString msg_content, 
     int msg_id, int thread_id, int send_uid, int recv_id, int status, QString chat_time,
-    std::vector<std::shared_ptr<ChatDataBase>> &chat_datas) {
+    std::vector<std::shared_ptr<ChatDataBase>> &chat_datas,QString origin_name) {
     //如果加载失败，则使用占位符使图片变为空白，并且md5为空
+
     auto  file_info = std::make_shared<MsgInfo>(MsgType::IMG_MSG, img_path_str,
         CreateLoadingPlaceholder(200, 200), msg_content, 0, "");
     file_info->_msg_id = msg_id;
@@ -1239,6 +1256,7 @@ void TcpMgr::CreatePlaceholderImgMsgL(QString img_path_str, QString msg_content,
     //设置文件传输状态
     file_info->_transfer_state = TransferState::Downloading;
     file_info->_rsp_size = file_info->_current_size;
+    file_info->_origin_name=origin_name;
     //放入chat_datas列表
     auto chat_data = std::make_shared<ImgChatData>(file_info, "", thread_id, ChatFormType::PRIVATE,
         ChatMsgType::PIC, send_uid, status, chat_time);
@@ -1256,10 +1274,17 @@ void TcpMgr::CreatePlaceholderImgMsgL(QString img_path_str, QString msg_content,
 
 void TcpMgr::CreatePlaceholderFileMsgL(QString file_path_str, QString msg_content,
                                       int msg_id, int thread_id, int send_uid, int recv_id, int status, QString chat_time,
-                                      std::vector<std::shared_ptr<ChatDataBase>> &chat_datas) {
+                                      std::vector<std::shared_ptr<ChatDataBase>> &chat_datas,
+                                      QString origin_name, qint64 file_size) {
+    auto preview_pic = CreateFilePreviewPixmap(origin_name, file_size);
+    if (origin_name.isEmpty()) {
+        origin_name = msg_content;
+        preview_pic = CreateFilePreviewPixmap(origin_name, file_size);
+    }
+
     //如果加载失败，则使用占位符使图片变为空白，并且md5为空
     auto  file_info = std::make_shared<MsgInfo>(MsgType::FILE_MSG, file_path_str,
-                                               CreateLoadingPlaceholder(200, 200), msg_content, 0, "");
+                                               preview_pic, msg_content, file_size, "", origin_name);
     file_info->_msg_id = msg_id;
     file_info->_sender = send_uid;
     file_info->_receiver = recv_id;
@@ -1269,6 +1294,7 @@ void TcpMgr::CreatePlaceholderFileMsgL(QString file_path_str, QString msg_conten
     //设置文件传输状态
     file_info->_transfer_state = TransferState::Downloading;
     file_info->_rsp_size = file_info->_current_size;
+    file_info->_origin_name=origin_name;
     //放入chat_datas列表
     auto chat_data = std::make_shared<FileChatData>(file_info, "", thread_id, ChatFormType::PRIVATE,
                                                    ChatMsgType::FILE, send_uid, status, chat_time);

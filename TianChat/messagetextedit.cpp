@@ -168,7 +168,7 @@ void MessageTextEdit::insertImages(const QString &url)
     QString origin_name = fileInfo.fileName();
     QString unique_name = generateUniqueFileName(origin_name);
     insertMsgList(_img_or_file_list, MsgType::IMG_MSG, url, QPixmap::fromImage(image), unique_name,
-        total_size, fileMd5); 
+        total_size, fileMd5,origin_name);
 }
 
 void MessageTextEdit::insertFiles(const QString& url) {
@@ -208,7 +208,7 @@ void MessageTextEdit::insertFiles(const QString& url) {
     QString origin_name = fileInfo.fileName();
     QString unique_name = generateUniqueFileName(origin_name);
     insertMsgList(_img_or_file_list, MsgType::FILE_MSG, url, pix, unique_name,
-        total_size, fileMd5);
+        total_size, fileMd5,origin_name);
 }
 
 
@@ -252,12 +252,12 @@ bool MessageTextEdit::isImage(QString url)
 
 void MessageTextEdit::insertMsgList(QVector<std::shared_ptr<MsgInfo>> &list, MsgType msgtype,
     QString text_or_url, QPixmap preview_pix,
-    QString unique_name, uint64_t total_size, QString md5) {
+    QString unique_name, uint64_t total_size, QString md5,QString origin_name) {
 
     // MsgInfo 是消息和文件传输共用的元数据对象：文本使用 text_or_url 保存文本，
     // 图片/文件使用它保存路径，并额外保存预览图、唯一名称、总大小和 MD5。
     // 构造函数还会根据 total_size 计算分块传输需要的最大序号。
-    auto msg_info = std::make_shared<MsgInfo>(msgtype, text_or_url, preview_pix, unique_name, total_size, md5);
+    auto msg_info = std::make_shared<MsgInfo>(msgtype, text_or_url, preview_pix, unique_name, total_size, md5,origin_name);
     list.append(msg_info);
 
 }
@@ -284,41 +284,8 @@ QStringList MessageTextEdit::getUrl(QString text)
 
 QPixmap MessageTextEdit::getFileIconPixmap(const QString &url)
 {
-    // 普通文件没有像图片那样直接可显示的内容，因此使用 QFileIconProvider 获取系统图标，
-    // 再用 QPainter 把图标、文件名和格式化大小绘制到一张新的 QPixmap 中作为预览。
-    QFileIconProvider provder;
     QFileInfo fileinfo(url);
-    QIcon icon = provder.icon(fileinfo);
-
-    QString strFileSize = getFileSize(fileinfo.size());
-    //qDebug() << "FileSize=" << fileinfo.size();
-
-    QFont font(QString("宋体"),10,QFont::Normal,false);
-    QFontMetrics fontMetrics(font);
-    QSize textSize = fontMetrics.size(Qt::TextSingleLine, fileinfo.fileName());
-
-    QSize FileSize = fontMetrics.size(Qt::TextSingleLine, strFileSize);
-    int maxWidth = textSize.width() > FileSize.width() ? textSize.width() :FileSize.width();
-    // 根据文件名和大小文本的最大宽度确定画布宽度，左侧固定放置 50 像素的图标区域。
-    QPixmap pix(50 + maxWidth + 10, 50);
-    pix.fill();
-
-    QPainter painter;
-   // painter.setRenderHint(QPainter::Antialiasing, true);
-    //painter.setFont(font);
-    painter.begin(&pix);
-    // 左侧绘制文件图标，右侧依次绘制文件名和大小。
-    QRect rect(0, 0, 50, 50);
-    painter.drawPixmap(rect, icon.pixmap(40,40));
-    painter.setPen(Qt::black);
-    // 文件名称
-    QRect rectText(50+10, 3, textSize.width(), textSize.height());
-    painter.drawText(rectText, fileinfo.fileName());
-    // 文件大小
-    QRect rectFile(50+10, textSize.height()+5, FileSize.width(), FileSize.height());
-    painter.drawText(rectFile, strFileSize);
-    painter.end();
-    return pix;
+    return CreateFilePreviewPixmap(url, fileinfo.size());
 }
 
 QString MessageTextEdit::getFileSize(qint64 size)

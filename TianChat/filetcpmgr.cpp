@@ -1143,6 +1143,78 @@ void FileTcpMgr::initHandlers()
         }
     });
 
+    _handlers.insert(ID_FILE_CHAT_DOWN_INFO_SYNC_RSP, [this](ReqId id, int len, QByteArray data) {
+        Q_UNUSED(len);
+        QJsonDocument jsonDoc = QJsonDocument::fromJson(data);
+        if (jsonDoc.isNull()) {
+            qDebug() << "Failed to parse file download info response";
+            return;
+        }
+
+        QJsonObject jsonObj = jsonDoc.object();
+        if (jsonObj["error"].toInt() != ErrorCodes::SUCCESS) {
+            qDebug() << "Get file download info failed:" << jsonObj["error"].toInt();
+            return;
+        }
+
+        const int message_id = jsonObj["message_id"].toInt();
+        const int thread_id = jsonObj["thread_id"].toInt();
+        const int sender_id = jsonObj["sender_id"].toInt();
+        const int receiver_id = jsonObj["recv_id"].toInt();
+        const QString name = jsonObj["name"].toString();
+        const qint64 total_size = jsonObj["total_size"].toString().toLongLong();
+        const int uid = UserMgr::GetInstance()->GetUid();
+
+        QString storageDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+        QString file_path_str = storageDir + "/user/" + QString::number(uid)
+            + "/chatimg/" + QString::number(sender_id);
+        auto file_info = UserMgr::GetInstance()->GetTransFileByName(name);
+        if (!file_info) {
+            file_info = std::make_shared<MsgInfo>(
+                MsgType::FILE_MSG,
+                file_path_str,
+                CreateFilePreviewPixmap(name, total_size),
+                name,
+                total_size,
+                "",
+                name);
+            UserMgr::GetInstance()->AddTransFile(name, file_info);
+        }
+
+        file_info->_msg_id = message_id;
+        file_info->_sender = sender_id;
+        file_info->_receiver = receiver_id;
+        file_info->_thread_id = thread_id;
+        file_info->_total_size = total_size;
+        file_info->_origin_name = file_info->_origin_name.isEmpty()
+            ? name : file_info->_origin_name;
+        file_info->_transfer_type = TransferType::Download;
+        file_info->_transfer_state = TransferState::Downloading;
+        file_info->_preview_pix = CreateFilePreviewPixmap(
+            file_info->_origin_name, total_size);
+        emit sig_update_download_progress(file_info);
+
+        QDir chatDir(file_path_str);
+        if (!chatDir.exists()) {
+            chatDir.mkpath(".");
+        }
+
+        QJsonObject request;
+        request["name"] = name;
+        request["seq"] = file_info->_seq;
+        request["trans_size"] = "0";
+        request["total_size"] = QString::number(total_size);
+        request["token"] = UserMgr::GetInstance()->GetToken();
+        request["sender_id"] = sender_id;
+        request["receiver_id"] = receiver_id;
+        request["message_id"] = message_id;
+        request["uid"] = uid;
+
+        FileTcpMgr::GetInstance()->SendData(
+            ID_FILE_CHAT_DOWN_REQ,
+            QJsonDocument(request).toJson());
+    });
+
 	_handlers.insert(ID_IMG_CHAT_DOWN_INFO_SYNC_RSP, [this](ReqId id, int len, QByteArray data) {
 		Q_UNUSED(len);
 		qDebug() << "handle id is " << id << " data is " << data;

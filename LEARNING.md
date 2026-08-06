@@ -6,7 +6,7 @@
 
 - **学习范围**：TianChat 源码学习，不处理博客、博客工具、页面结构或无关重构。
 - **当前阶段**：进入文件传输逻辑完善与联调阶段；主链路已完成初步学习，后续以当前源码审查、编译和运行回归为主。
-- **当前断点**：`ChatThreadData::DownloadFileFinished()` 已开始负责后台会话的下载完成状态和预览图更新，`ChatDialog::slot_download_finish()` 已在当前会话判断前调用它；当前需要完成静态审查并验证当前会话、后台会话的图片/文件显示。
+- **当前断点**：下载完成状态同步的主链路已完成静态核验；当前转到 `origin_name` 文件名链路，发送端已携带字段，ChatServer 文件分支、DAO 历史读取、实时通知和客户端历史/通知构造仍未全部接通。
 - **学习方式**：实现审查与联调优先。用户自己修改源码，我负责定位问题、解释数据流和给出最小修改方向；不重复追问已经掌握的函数细节。
 - **下一步**：先检查当前修改能否编译，确认 `DownloadFileFinished()` 的图片/文件分支、空指针和 UI 刷新职责；然后进行图片、普通文件、历史资源和后台会话回归。失败状态、重试和资源命名统一放在主链路稳定后处理。
 
@@ -276,3 +276,91 @@
 - **字段边界**：不能用原始文件名替换 `unique_name`。当前 `unique_name` 同时用于资源文件名、传输任务查找和服务器资源定位：`D:\workSpace\project\TianChat\global.h:197-208`、`D:\workSpace\project\TianChat\chatpage.cpp:622-656`、`D:\workSpace\project\ChatServer\LogicSystem.cpp:974-1012`。应新增类似 `original_name`/`display_name` 的字段，保留 `unique_name` 的现有协议和存储语义。
 - **最小实现链路**：`MessageTextEdit::insertFileFromUrl()` 保存原始文件名，客户端发送文件消息时携带该字段，ChatServer 保存并在历史加载/文件通知中返回，客户端构造 `FileChatData` 后交给 `FileBubble` 展示。当前发送端已经在 `D:\workSpace\project\TianChat\messagetextedit.cpp:208-210` 得到 `origin_name`，但 `MsgInfo` 构造函数只接收 `unique_name`：`D:\workSpace\project\TianChat\global.h:197-208`。
 - **日志安排**：在文件名字段链路完成并通过发送、接收、历史加载回归后，再统一设计日志级别、输出位置和关键字段；当前联调继续使用已有 `qDebug`、`qWarning` 和服务端标准输出即可。日志系统的具体方案待后续源码核验。
+
+## 2026-08-06 文件 URL 与原始文件名
+
+- **已确认**：发送端的 `url` 是本机文件路径，`QFileInfo(url).fileName()` 可以得到原始文件名；`MessageTextEdit::insertFileFromUrl()` 当前已经通过 `fileInfo.fileName()` 得到 `origin_name`：`D:\workSpace\project\TianChat\messagetextedit.cpp:208-210`。
+- **重要区别**：接收端没有发送者电脑上的本地 URL。文件消息进入 ChatServer 后，当前只把 `unique_name` 写入 `chat_message.content`：`D:\workSpace\project\ChatServer\LogicSystem.cpp:974-1012`；历史加载时客户端把这个值当作资源名和本地缓存文件名：`D:\workSpace\project\TianChat\tcpmgr.cpp:794-840`。因此接收端不能仅靠当前 `text_or_url` 恢复原始文件名。
+- **设计结论**：`unique_name` 继续负责资源定位和传输任务查找，原始文件名必须作为独立字段跨客户端、ChatServer 和历史消息链路传递；不能把发送端本地 URL 当作接收端可用的文件路径。
+
+- **当前实现进度**：用户已在 `D:\workSpace\project\TianChat\global.h` 为 `MsgInfo` 增加 `_original_name`，并在构造函数中增加带默认值的参数；当前仍需在 `insertMsgList()`/文件消息创建处传入真实 `origin_name`，再贯通文件消息 JSON、ChatServer 保存与回包、历史加载和 `FileBubble` 展示。仅增加字段不会自动让接收端获得文件名。
+
+## 2026-08-06 文件名元数据传递方案
+
+- **用户方案中正确的部分**：文件消息先通过 `ID_FILE_CHAT_MSG_REQ` 让 ChatServer 建立聊天记录并保存原始文件名；ResourceServer 只按 `unique_name` 定位和写入文件字节，不负责文件名展示。
+- **需要调整的部分**：不建议上传完成后再让客户端额外请求一次消息。当前已有 `ID_FILE_CHAT_MSG_RSP`、ResourceServer 完成后的实时文件通知以及历史消息查询，原始文件名应分别在这些已有返回链路中携带；否则会增加一次请求、一个处理器和上传完成后的竞态。
+- **服务端改动范围**：当前 `ChatMessage` 只有 `content`，`MysqlDao` 的插入和查询也只处理 `content`：`D:\workSpace\project\ChatServer\data.h:41-51`、`D:\workSpace\project\ChatServer\MysqlDao.cpp:887-918`、`:960-978`、`:1022-1035`。因此需要增加数据库字段并同步 ChatServer1 的模型、DAO、文件消息回复/历史返回和实时通知；ChatServer2 后续再保持一致。
+- **ResourceServer 边界**：现有 ResourceServer gRPC 通知使用 `message_id` 查询记录，并将 `content` 作为资源文件名：`D:\workSpace\project\ResourceServer\ChatServerGrpcClient.cpp:42-62`。这部分仍使用 `unique_name`；原始文件名应由 ChatServer 根据 `message_id` 的聊天记录补充给接收客户端。
+
+## 2026-08-06 文件完成通知携带原始文件名
+
+- **最终方案**：上传完成后，接收端的同一条文件通知同时携带 `unique_name` 和 `original_name`。前者继续用于 `UserMgr` 传输任务查找及 ResourceServer 下载请求，后者只用于文件气泡展示。
+- **当前链路证据**：ResourceServer 的完成通知当前只通过 `message_id` 查询记录并把 `chat_msg->content` 作为 `file_name` 发送：`D:\workSpace\project\ResourceServer\ChatServerGrpcClient.cpp:42-62`；ChatServer 当前直接把该字段转成客户端 JSON 的 `img_name`：`D:\workSpace\project\ChatServer\ChatServiceImpl.cpp:243-264`、`D:\workSpace\project\ChatServer\CSession.cpp:282-294`；客户端当前用 `img_name` 同时作为任务名和文件名：`D:\workSpace\project\TianChat\tcpmgr.cpp:1171-1205`。
+- **边界结论**：ResourceServer 不需要理解或展示 `original_name`。ChatServer 应在收到完成通知的 `message_id` 后从自己的聊天记录补出原始文件名，再由 `CSession::NotifyChatFileRecv()` 放入 `original_name` 字段；客户端保存到 `MsgInfo::_original_name`，但下载请求仍使用 `unique_name`。
+
+## 2026-08-06 on_send_btn_clicked 请求 ID 误判
+
+- **已核验的正确理解**：`ChatPage::on_send_btn_clicked()` 中，图片/文件分支前面的两次发送是在发送已经缓存的 `textArray`，因此应使用 `ID_TEXT_CHAT_MSG_REQ`：当前源码 `D:\workSpace\project\TianChat\chatpage.cpp:578-590` 和 `:626-638`。图片/文件元数据本体才分别使用 `ID_IMG_CHAT_MSG_REQ`（`:599-614`）和 `ID_FILE_CHAT_MSG_REQ`（`:647-662`）。
+- **我的错误判断**：不能看到图片/文件分支中的 `ID_TEXT_CHAT_MSG_REQ` 就认为它发送的是图片/文件；判断请求 ID 必须结合当前 `jsonData` 的内容。前两处 JSON 含有 `text_array`，后两处 JSON 含有 `name`、`md5`、`text_or_url` 等资源元数据。
+- **为什么数据库原来正确**：原始代码中图片/文件本体请求已经使用正确的专用 ID，所以分别进入 `DealChatImgMsg()`/`DealChatFileMsg()` 并按图片/文件类型入库；如果真的把资源本体用文本 ID 发送，ChatServer 的 `DealChatTextMsg()` 只读取 `root["text_array"]`，不会正确创建图片/文件记录。当前用户改动的 `:590`、`:638` 是把本来正确的文本刷新请求改错了，应恢复为 `ID_TEXT_CHAT_MSG_REQ`。
+- **当前关联问题**：客户端已经为图片和文件 JSON 增加 `origin_name`，但当前 ChatServer 改动只在 `DealChatImgMsg()` 读取并写入 `chat_msg->origin_name`；`DealChatFileMsg()` 仍需同步处理该字段，具体位置为 `D:\workSpace\project\ChatServer\LogicSystem.cpp:974-1012`。
+
+## 2026-08-06 文件名链路当前静态核验
+
+- **已确认**：`ChatPage::on_send_btn_clicked()` 当前两处发送缓存文本的请求均为 `ID_TEXT_CHAT_MSG_REQ`，图片本体为 `ID_IMG_CHAT_MSG_REQ`，文件本体为 `ID_FILE_CHAT_MSG_REQ`：`D:\workSpace\project\TianChat\chatpage.cpp:575-662`。
+- **已确认**：ChatServer 的 `MysqlDao::AddChatMsg()` 已将 `origin_name` 插入 `chat_message`，但 `LoadChatMsg()` 的 SELECT 和对象组装仍缺少该字段；`GetChatMsg()` 也仍缺少 SELECT 和对象组装：`D:\workSpace\project\ChatServer\MysqlDao.cpp:887-918`、`:1022-1037`、`:1077-1097`。
+- **已确认**：`LogicSystem::LoadChatMsg()` 已尝试把 `chat.origin_name` 返回客户端，但 DAO 未赋值时该值仍为空；`DealChatFileMsg()` 尚未读取 `root["origin_name"]` 或写入 `ChatMessage`：`D:\workSpace\project\ChatServer\LogicSystem.cpp:907-919`、`:977-1018`。
+- **已确认**：实时文件通知仍只发送 `img_name`，客户端也只读取 `img_name`。当前 `unique_name` 必须继续用于资源下载和传输任务查找，原始文件名应另加 JSON 字段；历史文件构造同样需要把服务端返回的 `origin_name` 传入 `MsgInfo`：`D:\workSpace\project\ChatServer\CSession.cpp:282-294`、`D:\workSpace\project\TianChat\tcpmgr.cpp:794-840`、`:1150-1222`。
+- **下一步修改顺序**：先补 `DealChatFileMsg()`，再补 `MysqlDao::LoadChatMsg()`/`GetChatMsg()`，然后核验客户端历史消息 JSON 到 `MsgInfo::_origin_name` 的传递，最后处理实时通知的 `origin_name`。这些修改完成后再编译和联调，不能仅凭发送端 JSON 判断链路已完成。
+
+## 2026-08-06 ChatData 与原始文件名字段边界
+
+- **已确认**：`FileChatData` 和 `ImgChatData` 都只持有 `std::shared_ptr<MsgInfo> _msg_info`；`ChatDataBase` 自身只保存通用消息内容、消息 ID、会话 ID、发送者和状态，没有独立的原始文件名字段：`D:\workSpace\project\TianChat\userdata.h:144-184`、`:219-249`。
+- **设计结论**：本次不需要修改 `ChatDataBase`、`FileChatData` 的成员或构造函数。历史加载、实时通知和发送端只需把 `origin_name` 写入对应的 `MsgInfo`，`FileChatData` 通过 `_msg_info` 间接访问它。只有当未来需要让不持有 `MsgInfo` 的通用 `ChatDataBase` 直接展示文件名时，才有必要扩展它。
+- **具体影响**：`CreatePlaceholderFileMsgL()` 会直接构造文件消息的 `MsgInfo`，因此需要增加 `origin_name` 参数，并在构造 `MsgInfo` 时传入；所有调用者也要把历史 JSON 中的 `origin_name` 继续传入。否则文件下载完成前创建的占位文件消息仍没有原始文件名：`D:\workSpace\project\TianChat\tcpmgr.cpp:1257-1277`。
+
+## 2026-08-06 接收端文件预览显示
+
+- **已确认**：`FileBubble` 本身会显示传入的 `MsgInfo::_preview_pix`；发送端的“系统图标、文件名、大小”是在 `MessageTextEdit::getFileIconPixmap()` 中绘制的，而接收端历史/实时通知目前使用 `CreateLoadingPlaceholder()`，因此只会显示通用占位图：`D:\workSpace\project\TianChat\messagetextedit.cpp:285-322`、`D:\workSpace\project\TianChat\tcpmgr.cpp:794-840`、`:1150-1183`。
+- **设计结论**：接收端没有发送者的本地路径，不能直接复用只接受路径的私有 `getFileIconPixmap()`。应抽出一个接收发送两端都能调用的预览生成函数，输入 `origin_name` 和 `total_size`，内部按扩展名获取系统图标并绘制文件名/大小；历史占位、历史已存在文件、实时通知三条路径都使用它。`CreateLoadingPlaceholder()` 不需要修改，`FileBubble` 也不需要修改。
+- **最终位置**：该公共预览函数应放在 `TianChat/global.h/.cpp`，例如 `CreateFilePreviewPixmap(file_name, file_size)`。发送端从本地路径取得文件名和大小后调用，接收端使用 `origin_name` 和 `total_size` 调用；这样 `TcpMgr` 可在构造 `MsgInfo` 时生成预览，`ChatPage` 只负责把 `_preview_pix` 交给 `FileBubble`。
+- **格式化细节**：文件大小格式化也应放入 `global.h/.cpp` 的 `FormatFileSize(qint64)`，发送端 `MessageTextEdit::getFileIconPixmap()` 和接收端预览函数共同调用；当前旧实现的 `1024 * 1224` 是边界判断笔误，应统一为 `1024 * 1024`：`D:\workSpace\project\TianChat\messagetextedit.cpp:324-346`。
+
+## 2026-08-06 文件大小持久化
+
+- **已确认**：历史聊天记录当前只返回 `content`、`msg_type` 等字段，没有文件总大小；如果接收端本地文件尚未下载，仅凭 `origin_name` 无法生成与发送端一致的“文件名 + 大小”预览。
+- **推荐设计**：在 `chat_message` 增加 `file_size BIGINT UNSIGNED NOT NULL DEFAULT 0`，发送图片/文件元数据给 ChatServer 时同时携带 `total_size`；ChatServer 在 `ChatMessage`、`DealChatImgMsg()`/`DealChatFileMsg()`、`MysqlDao::AddChatMsg()`、`LoadChatMsg()`/`GetChatMsg()` 中保存和返回它。客户端写入 `MsgInfo::_total_size` 后即可在下载前生成预览。
+- **边界**：ResourceServer 的 `total_size` 适合传输过程和实时通知，但不能替代聊天记录中的持久字段；否则历史消息只能先显示占位图，等下载完成后才能补全大小。
+- **客户端字段边界**：`MsgInfo` 已有 `_total_size`，因此客户端不需要新增大小字段；历史消息读取服务端的 `file_size` 后直接写入 `_total_size`。新增字段只需要落在数据库和 ChatServer 的 `ChatMessage` 模型中。
+
+## 2026-08-06 文件名与大小链路实现结果
+
+- **本轮已修改**：ChatServer1 的 `ChatMessage`、两种 `AddChatMsg()`、`LoadChatMsg()`、`GetChatMsg()` 已加入 `file_size`；图片/文件建消息处理器读取客户端 `total_size`；历史 JSON 返回 `file_size`；文件实时通知返回 `origin_name`：`D:\workSpace\project\ChatServer\data.h:41-52`、`D:\workSpace\project\ChatServer\MysqlDao.cpp:887-1103`、`D:\workSpace\project\ChatServer\LogicSystem.cpp:907-1022`、`D:\workSpace\project\ChatServer\CSession.cpp:282-296`。
+- **本轮已修改**：客户端图片/文件建消息 JSON 携带 `total_size`；历史文件消息和实时文件通知使用 `CreateFilePreviewPixmap()` 生成统一的系统图标、原始文件名和格式化大小预览；发送端原有预览也改为调用该公共函数：`D:\workSpace\project\TianChat\chatpage.cpp:599-657`、`D:\workSpace\project\TianChat\tcpmgr.cpp:731-840`、`:1151-1223`、`:1268-1293`、`D:\workSpace\project\TianChat\messagetextedit.cpp:285-289`、`D:\workSpace\project\TianChat\global.cpp:42-106`。
+- **静态验证**：`git diff --check` 未发现空白错误；代理检查为 `[OK]`。Qt 客户端和 ChatServer1 尚未编译，数据库字段也需要先按用户提供的建表语句实际存在；编译和发送/历史加载回归仍待核验。
+- **兼容处理**：由于用户表定义中的 `file_size` 允许为 NULL，ChatServer1 的历史查询使用 `COALESCE(file_size, 0)`，旧消息会以大小 0 返回，不会把 NULL 直接传给客户端：`D:\workSpace\project\ChatServer\MysqlDao.cpp:889-890`、`:1084`。
+- **协议类型修正**：客户端 JSON 将 `total_size` 序列化为字符串，ChatServer1 的图片/文件建消息处理器已按 ResourceServer 现有方式使用 `asString()` 后 `std::stoull()`，不能直接调用 `asUInt64()`：`D:\workSpace\project\TianChat\chatpage.cpp:608`、`:657`、`D:\workSpace\project\ChatServer\LogicSystem.cpp:941`、`:996`。
+- **最终审查修复**：补充了 `ID_FILE_CHAT_DOWN_INFO_SYNC_RSP` 的客户端处理器、文件气泡仅更新预览图的方法，以及 ResourceServer 文件同步错误回包；图片/文件同步响应 ID 已分别对应，`git diff --check` 通过：`D:\workSpace\project\TianChat\filetcpmgr.cpp:1146-1216`、`D:\workSpace\project\TianChat\filebubble.h:72-75`、`D:\workSpace\project\TianChat\chatpage.cpp:406-410`、`D:\workSpace\project\ResourceServer\LogicWorker.cpp:863-956`。
+- **最终验证边界**：独立子智能体复审后未发现新的确定性编译错误；qmake 仍因本机没有可用的 MSVC `cl` 失败，ChatServer1/ResourceServer 也没有可用的 VS2022 编译器入口，因此完整编译和运行回归待用户在配置好 VS2022/Qt 工具链后执行。ChatServer2 按此前范围暂未同步。
+
+## 2026-08-06 JsonCpp API 纠错
+
+- **错误事实已撤销**：此前错误使用了当前项目 JsonCpp 不存在的 `Json::Value::isUInt64()`、`asUInt64()` 和 `Json::UInt64`。实际依赖头文件为 `D:\cppsoft\libjson\include\json\value.h`，只提供 `isUInt()`、`asUInt()`，`D:\cppsoft\libjson\include\json\forwards.h` 中的 `Json::UInt` 也是 32 位。
+- **当前实现**：`ChatServer/LogicSystem.cpp::ParseFileSize()` 只使用项目已有的 `asString()` 和严格的 `std::stoull()`；历史响应把 `file_size` 序列化为字符串，避免依赖不存在的 64 位 JsonCpp API：`D:\workSpace\project\ChatServer\LogicSystem.cpp:16-28`、`:932-934`。
+
+## 2026-08-06 文件完成通知 1059
+
+- **已确认**：`1059` 是 `ID_NOTIFY_FILE_CHAT_MSG_REQ`，表示 ChatServer 在文件资源上传完成后，通过聊天连接通知接收端创建文件聊天消息；ChatServer 在 `CSession::NotifyChatFileRecv()` 中发送该 ID：`D:\workSpace\project\ChatServer\CSession.cpp:284-298`。
+- **客户端现状**：`TcpMgr` 已注册该 ID 的 handler，并在其中创建下载任务、发出 `sig_file_chat_msg`，再向 ResourceServer 请求下载信息：`D:\workSpace\project\TianChat\tcpmgr.cpp:1158-1238`。`FileTcpMgr` 只负责资源连接，当前没有 1059 handler：`D:\workSpace\project\TianChat\filetcpmgr.cpp:167-176`。
+- **待核验问题**：运行日志出现 `not found id [1059]` 时，不能仅凭日志判断是哪个管理器打印的，因为 `TcpMgr::handleMsg()` 和 `FileTcpMgr::handleMsg()` 的日志文本相同；需要区分输出来源并确认运行的客户端可执行文件包含最新的 `TcpMgr` handler。该判断目前属于运行环境排查结论，不能据此断言当前源码缺少 handler。
+
+## 2026-08-06 文件下载完成后的预览覆盖
+
+- **已确认问题**：文件历史加载时由 `TcpMgr` 使用 `CreateFilePreviewPixmap(origin_name, total_size)` 生成包含系统图标、文件名和大小的完整预览；但下载完成后，`ChatThreadData::DownloadFileFinished()` 的 `FILE_MSG` 分支又使用 `QFileIconProvider::icon(file_info).pixmap(40, 40)` 覆盖 `_preview_pix`，因此完整预览会退化成单独的系统图标：`D:\workSpace\project\TianChat\userdata.cpp:111-119`。
+- **调用关系**：`ChatDialog::slot_download_finish()` 先调用 `ChatThreadData::DownloadFileFinished()`，再调用当前会话的 `ChatPage::DownloadFileFinished()`；后者的 `FileBubble::setDownloadFinish()` 会读取 `_preview_pix` 并重新设置气泡图片：`D:\workSpace\project\TianChat\chatdialog.cpp:1148-1162`、`D:\workSpace\project\TianChat\chatpage.cpp:441-459`、`D:\workSpace\project\TianChat\filebubble.cpp:185-196`。
+- **修复方向**：文件下载完成后应继续根据 `MsgInfo` 中的 `_origin_name` 和 `_total_size` 调用 `CreateFilePreviewPixmap()`，而不是用下载路径重新生成单独图标；图片分支继续读取真实文件内容。该结论已由当前源码确认，尚未修改源码。
+
+## 2026-08-06 文件预览大小显示核验
+
+- **已确认**：截图中的两条文件消息名称不同，分别是 `C++进度参考.pdf` 和 `01项目启动.pdf`，因此显示为 `828.13 KB` 与约 `1.17 MB` 不代表同一个文件传输前后大小不一致。
+- **源码事实**：`FormatFileSize()` 会按 1024 进制返回带单位的字符串，`CreateFilePreviewPixmap()` 会把该字符串绘制到预览图：`D:\workSpace\project\TianChat\global.cpp:42-64`、`:71-105`。如果运行界面确实只显示 `1.17` 而没有 `MB`，待核验运行的客户端是否为最新构建产物，或 `FileBubble` 显示时是否裁切了预览图。

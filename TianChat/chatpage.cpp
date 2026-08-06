@@ -406,6 +406,7 @@ void ChatPage::UpdateFileProgress(std::shared_ptr<MsgInfo> msg_info) {
     if (msg_info->_msg_type == MsgType::FILE_MSG) {
         auto bubble = iter.value()->getBubble();
         FileBubble*  file_bubble = dynamic_cast<FileBubble*>(bubble);
+        file_bubble->setPreviewPixmap(msg_info->_preview_pix);
         file_bubble->setProgress(msg_info->_rsp_size, msg_info->_total_size);
     }
     
@@ -604,6 +605,8 @@ void ChatPage::on_send_btn_clicked() {
             textObj["token"] = UserMgr::GetInstance()->GetToken();
             textObj["unique_id"] = uuidString;
             textObj["text_or_url"] = msgList[i]->_text_or_url;
+            textObj["origin_name"]=msgList[i]->_origin_name;
+            textObj["total_size"] = QString::number(msgList[i]->_total_size);
 
             //文件信息加入管理
             UserMgr::GetInstance()->AddTransFile(msgList[i]->_unique_name, msgList[i]);
@@ -651,6 +654,8 @@ void ChatPage::on_send_btn_clicked() {
             textObj["token"] = UserMgr::GetInstance()->GetToken();
             textObj["unique_id"] = uuidString;
             textObj["text_or_url"] = msgList[i]->_text_or_url;
+            textObj["origin_name"]=msgList[i]->_origin_name;
+            textObj["total_size"] = QString::number(msgList[i]->_total_size);
 
             //文件信息加入管理
             UserMgr::GetInstance()->AddTransFile(msgList[i]->_unique_name, msgList[i]);

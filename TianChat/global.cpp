@@ -3,6 +3,7 @@
 #include <QTimer>
 #include <QUuid>
 #include <QPainter>
+#include <QFileIconProvider>
 
 std::function<void(QWidget*)> repolish =[](QWidget *w){
     w->style()->unpolish(w);
@@ -38,9 +39,71 @@ QString generateUniqueFileName(const QString& originalName){
      return uuid + (extension.isEmpty() ? "" : "." + extension);
 }
 
+QString FormatFileSize(qint64 size){
+    QString unit;
+    double value = 0.0;
+
+    if (size < 1024) {
+        value = size;
+        unit = "B";
+    }
+    else if (size < 1024 * 1024) {
+        value = size / 1024.0;
+        unit = "KB";
+    }
+    else if (size < 1024LL * 1024 * 1024) {
+        value = size / 1024.0 / 1024.0;
+        unit = "MB";
+    }
+    else {
+        value = size / 1024.0 / 1024.0 / 1024.0;
+        unit = "GB";
+    }
+
+    return QString::number(value, 'f', 2) + " " + unit;
+}
+
 QString generateUniqueIconName(){
     QString uuid = QUuid::createUuid().toString(QUuid::WithoutBraces);
     return uuid + ".png";
+}
+
+QPixmap CreateFilePreviewPixmap(const QString &file_name,qint64 file_size)
+{
+    // 普通文件没有像图片那样直接可显示的内容，因此使用 QFileIconProvider 获取系统图标，
+    // 再用 QPainter 把图标、文件名和格式化大小绘制到一张新的 QPixmap 中作为预览。
+    QFileIconProvider provder;
+    QFileInfo fileinfo(file_name);
+    QIcon icon = provder.icon(fileinfo);
+    QString strFileSize=FormatFileSize(file_size);
+
+    QFont font(QString("宋体"),10,QFont::Normal,false);
+    QFontMetrics fontMetrics(font);
+    QSize textSize = fontMetrics.size(Qt::TextSingleLine, fileinfo.fileName());
+
+    QSize FileSize = fontMetrics.size(Qt::TextSingleLine, strFileSize);
+    int maxWidth = textSize.width() > FileSize.width() ? textSize.width() :FileSize.width();
+    // 根据文件名和大小文本的最大宽度确定画布宽度，左侧固定放置 50 像素的图标区域。
+    QPixmap pix(50 + maxWidth + 10, 50);
+    pix.fill();
+
+    QPainter painter;
+    // painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.begin(&pix);
+    painter.setFont(font);
+    // 左侧绘制文件图标，右侧依次绘制文件名和大小。
+    QRect rect(0, 0, 50, 50);
+    painter.drawPixmap(rect, icon.pixmap(40,40));
+    painter.setPen(Qt::black);
+    // 文件名称
+    QRect rectText(50+10, 3, textSize.width(), textSize.height());
+    painter.drawText(rectText, fileinfo.fileName());
+    // 文件大小
+    QRect rectFile(50+10, textSize.height()+5, FileSize.width(), FileSize.height());
+    painter.drawText(rectFile, strFileSize);
+    painter.end();
+    qDebug()<<"["<< file_name<< "]  "<< file_size <<"  "<< strFileSize;
+    return pix;
 }
 
 QString calculateFileHash(const QString& filePath)

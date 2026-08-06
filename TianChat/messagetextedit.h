@@ -142,7 +142,7 @@ private:
      */
     void insertMsgList(QVector<std::shared_ptr<MsgInfo>>& list, MsgType msgtype,
         QString text_or_url, QPixmap preview_pix,
-        QString unique_name, uint64_t total_size, QString md5);
+        QString unique_name, uint64_t total_size, QString md5,QString origin_name="");
 
     /**
      * @brief 从 MIME 文本中解析拖入文件的 URL。

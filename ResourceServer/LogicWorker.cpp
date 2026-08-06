@@ -870,6 +870,8 @@ void LogicWorker::RegisterCallBacks()
 			if (chat_msg == nullptr) {
 				Json::Value rtvalue;
 				rtvalue["error"] = ErrorCodes::MsgIdErr;
+                rtvalue["message_id"] = message_id;
+                session->Send(rtvalue.toStyledString(), ID_IMG_CHAT_DOWN_INFO_SYNC_RSP);
 				return;
 			}
 
@@ -915,6 +917,9 @@ void LogicWorker::RegisterCallBacks()
 			if (chat_msg == nullptr) {
 				Json::Value rtvalue;
 				rtvalue["error"] = ErrorCodes::MsgIdErr;
+                rtvalue["message_id"] = message_id;
+                session->Send(rtvalue.toStyledString(), ID_FILE_CHAT_DOWN_INFO_SYNC_RSP);
+
 				return;
 			}
 

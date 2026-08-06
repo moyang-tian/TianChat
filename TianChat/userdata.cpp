@@ -114,10 +114,7 @@ void ChatThreadData::DownloadFileFinished(std::shared_ptr<MsgInfo> msg, QString 
         msg_info->_transfer_state=TransferState::Completed;
         msg_info->_rsp_size = msg->_rsp_size;
         msg_info->_current_size = msg->_current_size;
-        QFileIconProvider provider;
-        QFileInfo file_info(file_path);
-        msg_info->_preview_pix=provider.icon(file_info).pixmap(40,40);
-
+        msg_info->_preview_pix=CreateFilePreviewPixmap(msg_info->_origin_name,msg_info->_total_size);
         return;
     }
 }

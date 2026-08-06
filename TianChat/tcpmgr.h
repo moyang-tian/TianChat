@@ -36,10 +36,11 @@ private:
     void handleMsg(ReqId id, int len, QByteArray data);
     void CreatePlaceholderImgMsgL(QString img_path_str, QString msg_content,
         int msg_id, int thread_id, int send_uid, int recv_id, int status, QString chat_time,
-        std::vector<std::shared_ptr<ChatDataBase>>& chat_datas);
+        std::vector<std::shared_ptr<ChatDataBase>>& chat_datas,QString origin_name);
     void CreatePlaceholderFileMsgL(QString file_path_str, QString msg_content,
-                                  int msg_id, int thread_id, int send_uid, int recv_id, int status, QString chat_time,
-                                  std::vector<std::shared_ptr<ChatDataBase>>& chat_datas);
+                                   int msg_id, int thread_id, int send_uid, int recv_id, int status, QString chat_time,
+                                   std::vector<std::shared_ptr<ChatDataBase>>& chat_datas,
+                                   QString origin_name, qint64 file_size);
     QTcpSocket _socket;
     QString _host;
     uint16_t _port;

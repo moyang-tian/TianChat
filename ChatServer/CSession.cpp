@@ -270,6 +270,8 @@ void CSession::NotifyChatImgRecv(const ::message::NotifyChatImgReq* request) {
 	rtvalue["sender_id"] = request->from_uid();
 	rtvalue["receiver_id"] = request->to_uid();
 	rtvalue["img_name"] = request->file_name();
+    auto chat_msg = MysqlMgr::GetInstance()->GetChatMsg(request->message_id());
+    rtvalue["origin_name"] = (chat_msg && !chat_msg->origin_name.empty()) ? chat_msg->origin_name : request->file_name();
 	rtvalue["total_size"] = std::to_string(request->total_size());
 	rtvalue["thread_id"] = request->thread_id();
 
@@ -286,6 +288,8 @@ void CSession::NotifyChatFileRecv(const ::message::NotifyChatFileReq* request) {
 	rtvalue["sender_id"] = request->from_uid();
 	rtvalue["receiver_id"] = request->to_uid();
 	rtvalue["img_name"] = request->file_name();
+    auto chat_msg = MysqlMgr::GetInstance()->GetChatMsg(request->message_id());
+    rtvalue["origin_name"] = (chat_msg && !chat_msg->origin_name.empty()) ? chat_msg->origin_name : request->file_name();
 	rtvalue["total_size"] = std::to_string(request->total_size());
 	rtvalue["thread_id"] = request->thread_id();
 

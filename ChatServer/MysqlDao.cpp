@@ -886,7 +886,7 @@ std::shared_ptr<PageResult> MysqlDao::LoadChatMsg(int thread_id, int last_messag
 		// SQL???????????????????????????
 		const std::string sql = R"(
         SELECT message_id, thread_id, sender_id, recv_id, content,
-               created_at, updated_at, status,msg_type
+               created_at, updated_at, status,msg_type,origin_name,COALESCE(file_size, 0) AS file_size
         FROM chat_message
         WHERE thread_id = ?
           AND message_id > ?
@@ -915,6 +915,8 @@ std::shared_ptr<PageResult> MysqlDao::LoadChatMsg(int thread_id, int last_messag
 			msg.chat_time = rs->getString("created_at");
 			msg.status = rs->getInt("status");
 			msg.msg_type = rs->getInt("msg_type");
+			msg.origin_name = rs->getString("origin_name");
+            msg.file_size = rs->getUInt64("file_size");
 			page_res->messages.push_back(std::move(msg));
 		}
 		if (page_res->messages.size() > page_size) {
@@ -958,8 +960,8 @@ bool MysqlDao::AddChatMsg(std::vector<std::shared_ptr<ChatMessage>>& chat_datas)
 		auto pstmt = std::unique_ptr<sql::PreparedStatement>(
 			conn->prepareStatement(
 				"INSERT INTO chat_message "
-				"(thread_id, sender_id, recv_id, content, created_at, updated_at, status,msg_type) "
-				"VALUES (?, ?, ?, ?, ?, ?, ?,?)"
+				"(thread_id, sender_id, recv_id, content, created_at, updated_at, status,msg_type,origin_name,file_size) "
+				"VALUES (?, ?, ?, ?, ?, ?, ?,?,?,?)"
 			)
 		);
 
@@ -975,6 +977,8 @@ bool MysqlDao::AddChatMsg(std::vector<std::shared_ptr<ChatMessage>>& chat_datas)
 
 			pstmt->setInt(7, msg->status);
 			pstmt->setInt(8, msg->msg_type);
+			pstmt->setString(9, msg->origin_name);
+            pstmt->setUInt64(10, msg->file_size);
 			pstmt->executeUpdate();
 
 			// 2. ? LAST_INSERT_ID()
@@ -1015,13 +1019,13 @@ bool MysqlDao::AddChatMsg(std::shared_ptr<ChatMessage> chat_data) {
 	auto& conn = con->_con;
 
 	try {
-		//???????????????????????
+		//
 		conn->setAutoCommit(false);
 		auto pstmt = std::unique_ptr<sql::PreparedStatement>(
 			conn->prepareStatement(
 				"INSERT INTO chat_message "
-				"(thread_id, sender_id, recv_id, content, created_at, updated_at, status,msg_type) "
-				"VALUES (?, ?, ?, ?, ?, ?, ?,?)"
+				"(thread_id, sender_id, recv_id, content, created_at, updated_at, status,msg_type,origin_name,file_size) "
+				"VALUES (?, ?, ?, ?, ?, ?, ?,?,?,?)"
 			)
 			);
 
@@ -1034,6 +1038,8 @@ bool MysqlDao::AddChatMsg(std::shared_ptr<ChatMessage> chat_data) {
 		pstmt->setString(6, chat_data->chat_time);  // updated_at
 		pstmt->setInt(7, chat_data->status);
 		pstmt->setInt(8, chat_data->msg_type);
+		pstmt->setString(9, chat_data->origin_name);
+        pstmt->setUInt64(10, chat_data->file_size);
 
 		pstmt->executeUpdate();
 
@@ -1075,7 +1081,7 @@ std::shared_ptr<ChatMessage> MysqlDao::GetChatMsg(int message_id)
 		auto pstmt = std::unique_ptr<sql::PreparedStatement>(
 			conn->prepareStatement(
 				"SELECT message_id, thread_id, sender_id, recv_id, "
-				"content, created_at, updated_at, status , msg_type"
+				"content, created_at, updated_at, status , msg_type,origin_name,COALESCE(file_size, 0) AS file_size "
 				"FROM chat_message WHERE message_id = ?"
 			)
 			);
@@ -1093,7 +1099,8 @@ std::shared_ptr<ChatMessage> MysqlDao::GetChatMsg(int message_id)
 			msg->chat_time = rs->getString("created_at");
 			msg->status = rs->getInt("status");
 			msg->msg_type = rs->getInt("msg_type");
-
+			msg->origin_name = rs->getString("origin_name");
+            msg->file_size = rs->getUInt64("file_size");
 			return msg;
 		}
 

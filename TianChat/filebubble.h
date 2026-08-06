@@ -71,6 +71,9 @@ public:
      */
     void setDownloadFinish(std::shared_ptr<MsgInfo> msg);
 
+    // 更新文件元数据对应的预览图，但不改变传输状态。
+    void setPreviewPixmap(const QPixmap& picture);
+
 signals:
     /**
      * @brief 请求暂停当前传输。

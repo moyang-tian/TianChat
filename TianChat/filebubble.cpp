@@ -195,6 +195,17 @@ void FileBubble::setDownloadFinish(std::shared_ptr<MsgInfo> msg) {
     updateIconOverlay();
 }
 
+void FileBubble::setPreviewPixmap(const QPixmap& picture)
+{
+    QPixmap pix = picture.scaled(QSize(PIC_MAX_WIDTH, PIC_MAX_HEIGHT),
+                                 Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    m_pixmapSize = pix.size();
+    m_picLabel->setPixmap(pix);
+    m_picLabel->setFixedSize(pix.size());
+    m_progressBar->setFixedWidth(pix.width());
+    adjustSize();
+}
+
 void FileBubble::onFileClicked()
 {
     // 点击行为由状态决定：传输中暂停，暂停后继续，失败时请求重试，其他状态暂不处理。
