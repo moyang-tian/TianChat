@@ -20,6 +20,7 @@
 #include "usermgr.h"
 #include <QTimer>
 #include <QStandardPaths>
+#include <QMessageBox>
 #include "FileTcpMgr.h"
 
 ChatDialog::ChatDialog(QWidget* parent) :
@@ -197,6 +198,9 @@ ChatDialog::ChatDialog(QWidget* parent) :
 	//接收tcp返回的下载完成信息
 	connect(FileTcpMgr::GetInstance().get(), &FileTcpMgr::sig_download_finish,
 		this, &ChatDialog::slot_download_finish);
+
+	connect(FileTcpMgr::GetInstance().get(), &FileTcpMgr::sig_transfer_failed,
+		this, &ChatDialog::slot_transfer_failed);
 }
 
 ChatDialog::~ChatDialog()
@@ -1160,6 +1164,18 @@ void ChatDialog::slot_download_finish(std::shared_ptr<MsgInfo> msg_info, QString
 
 	//更新聊天界面信息
 	ui->chat_page->DownloadFileFinished(msg_info, file_path);
+}
+
+void ChatDialog::slot_transfer_failed(std::shared_ptr<MsgInfo> msg_info, QString reason) {
+	if (msg_info == nullptr) {
+		return;
+	}
+
+	const QString file_name = msg_info->_origin_name.isEmpty()
+		? msg_info->_unique_name
+		: msg_info->_origin_name;
+	QMessageBox::warning(this, QStringLiteral("文件传输失败"),
+		QStringLiteral("文件 %1 下载失败：%2").arg(file_name, reason));
 }
 
 void ChatDialog::slot_reset_head()

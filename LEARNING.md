@@ -371,6 +371,23 @@
 - **下一阶段重点**：先验证成功路径和会话边界，再验证暂停、断线、失败回包、重试和任务表清理；ChatServer2 暂按范围延后同步。
 - **考核结果**：文件传输主链路可进入回归阶段；失败恢复和双节点一致性仍未标记为已掌握或已完成。
 
+## 2026-08-06 后续完善规划
+
+- **当前决策**：暂不优先重构 MD5 计算线程。当前大文件拖入时虽然 GUI 有同步计算，但用户仍能继续发送消息，说明它不是当前主流程阻塞点；后续可将 MD5 和大图解码移入工作线程。
+- **阶段一：功能收敛**：补齐上传/下载失败状态、错误回包、任务表清理、重试入口和退出时停止队列/关闭 socket/等待网络线程。
+- **阶段二：跨节点一致性**：确认 ChatServer1 的文件链路稳定后，再同步 ChatServer2 的协议、数据库字段、历史消息和实时通知。
+- **阶段三：最小日志治理**：先删除或限制完整 Base64 输出，保留消息 ID、请求 ID、文件名、序号、错误码和状态；不立即建设复杂日志框架。
+- **阶段四：工程优化**：再处理 MD5/大图异步计算、输入校验、资源命名和其他健壮性问题。
+- **当前建议**：下一项先做“传输失败与重试”，完成后再处理优雅退出；完整日志系统延后到功能回归稳定之后。
+
+## 2026-08-06 面试导向的优先级
+
+- **最高价值：可靠传输**：围绕失败回包、状态机、确认序号、重试和任务清理，能够展示协议设计、异常路径和状态一致性，而不是只展示成功路径。
+- **第二价值：可观测性**：建设结构化日志，至少包含时间、线程、请求 ID、文件唯一名、消息 ID、序号、状态和错误码；重点是支持定位一次传输失败，而不是简单替换 `qDebug()`。
+- **第三价值：优雅退出**：展示 Qt 网络线程、发送队列、socket 和线程生命周期的协调，解决退出时残留任务和日志刷屏问题。
+- **较低优先级：MD5 异步化与 ChatServer2 同步**：MD5 异步化偏性能优化，ChatServer2 同步偏重复迁移，面试表达价值低于可靠性和可观测性。
+- **当前推荐任务**：先实现“文件传输失败/重试 + 最小结构化日志”，再处理优雅退出；这样可以形成一个完整的面试主题：如何设计可恢复、可诊断的文件传输系统。
+
 ## 2026-08-06 暂停后继续上传异常
 
 - **已确认原因**：首次上传的 `BatchSend()` 将 `trans_size` 和 `total_size` 序列化为字符串：`D:\workSpace\project\TianChat\filetcpmgr.cpp:1370-1372`；暂停后 `slot_continue_upload_file()` 却直接把数值写入 JSON：`D:\workSpace\project\TianChat\filetcpmgr.cpp:1454-1456`。
@@ -387,5 +404,29 @@
 ## 2026-08-06 客户端退出时控制台刷出大量字符
 
 - **已确认**：这些字符不是退出时新生成的乱码，而是文件下载响应中的 Base64 数据。`FileTcpMgr` 的 `readyRead` 回调会把完整 `messageBody` 输出，图片/文件下载响应 handler 也会把完整 `data` 输出：`D:\workSpace\project\TianChat\filetcpmgr.cpp:15-51`、`:910-912`、`:1028-1030`。
-- **退出时放大原因**：即使文件已经传输完成，最后一个下载响应仍携带最后一块 Base64 数据；`readyRead` 和下载响应 handler 在判断完成状态前就打印完整包，因此退出前处理最后一个已到达或排队的响应时仍会刷出大量字符。另一个独立问题是 `MainWindow` 析构函数只删除 UI：`D:\workSpace\project\TianChat\mainwindow.cpp:36-39`，`main.cpp` 也没有连接 `QCoreApplication::aboutToQuit` 来关闭两个 socket。
+- **退出时放大原因**：即使文件已经传输完成，最后一个下载响应仍携带最后一块 Base64 数据；`readyRead` 和下载响应 handler 在判断完成状态前就打印完整包，因此窗口关闭到进程真正结束之间，仍可能处理最后一个已到达或排队的响应。进程真正结束后不会继续执行 C++ 代码，Qt Creator 控制台也可能只是保留了退出前已经输出的内容。另一个独立问题是 `MainWindow` 析构函数只删除 UI：`D:\workSpace\project\TianChat\mainwindow.cpp:36-39`，`main.cpp` 也没有连接 `QCoreApplication::aboutToQuit` 来关闭两个 socket。
 - **修复方向**：调试日志只输出消息 ID、长度和必要元数据，不输出完整 Base64；退出流程再显式停止发送队列、关闭两个 socket，并等待网络线程结束。日志刷屏与文件传输协议本身是两个独立问题。
+
+## 2026-08-07 失败任务与下载错误提示设计
+
+- **下载错误处理位置**：`FileTcpMgr` 的 `ID_FILE_CHAT_DOWN_RSP` handler 发现本地文件打开/写入失败后，将任务设置为 `TransferState::Failed`，通过 `sig_transfer_failed` 交给 `ChatDialog` 的 UI 线程提示用户；当前实现位于：`D:\workSpace\project\TianChat\filetcpmgr.cpp:1028-1143`。
+- **UI 状态同步**：仅修改共享 `MsgInfo` 的状态不足以让气泡切换失败图标；`ChatPage::UpdateFileProgress()` 现在同步气泡状态，`ChatDialog` 的失败信号连接位于：`D:\workSpace\project\TianChat\chatpage.cpp:394-413`、`D:\workSpace\project\TianChat\chatdialog.cpp:202-203`。
+- **任务表设计**：不需要额外创建失败队列。`UserMgr::_name_to_msg_info` 已经保存传输任务，`Failed` 状态可以表示失败任务；网络层 `_send_queue` 保存的是待写入 socket 的字节块，不适合保存文件任务。
+- **调度规则**：`GetFreeUploadFile()`/`GetFreeDownloadFile()` 现在只选择 `TransferState::None` 且方向匹配的任务：`D:\workSpace\project\TianChat\usermgr.cpp:530-564`。失败任务只能由用户点击重试后恢复为 `Uploading`/`Downloading`。
+
+## 2026-08-07 下载失败处理实现
+
+- **当前进度**：已实现普通聊天文件下载的本地打开/写入失败处理。`ID_FILE_CHAT_DOWN_RSP` 在 `QFile::open()` 失败或 `write()` 写入字节数不完整时，将任务重置到第 1 块、清零本地进度、设置 `TransferState::Failed`，保留任务表记录并通过进度信号和失败信号通知上层：`D:\workSpace\project\TianChat\filetcpmgr.cpp:1028-1143`。
+- **用户提示链路**：新增 `FileTcpMgr::sig_transfer_failed()`，由 `ChatDialog` 连接并在 UI 线程显示 `QMessageBox::warning()`；提示优先使用 `_origin_name`，没有原始名称时回退到 `_unique_name`：`D:\workSpace\project\TianChat\filetcpmgr.h:65-77`、`D:\workSpace\project\TianChat\chatdialog.cpp:202-203`、`:1169-1180`。
+- **状态同步链路**：`ChatThreadData::UpdateProgress()` 现在同步 `_transfer_state`，`ChatPage::UpdateFileProgress()` 同时更新 `PictureBubble/FileBubble` 的进度和显示状态；两个气泡的 `setMsgInfo()` 都能恢复 `Failed` 状态，因此切换会话后仍能显示重试覆盖层：`D:\workSpace\project\TianChat\userdata.cpp:72-92`、`D:\workSpace\project\TianChat\chatpage.cpp:394-413`、`D:\workSpace\project\TianChat\filebubble.cpp:159-187`、`D:\workSpace\project\TianChat\picturebubble.cpp:158-186`。
+- **重试与调度**：失败任务仍保留在 `UserMgr::_name_to_msg_info` 中；`GetFreeUploadFile()`/`GetFreeDownloadFile()` 只自动选择 `TransferState::None` 任务，失败任务由现有气泡重试入口恢复。`slot_continue_download_file()` 根据 `MsgType` 分别发送 `ID_IMG_CHAT_DOWN_REQ` 或 `ID_FILE_CHAT_DOWN_REQ`，避免文件重试误走图片协议：`D:\workSpace\project\TianChat\usermgr.cpp:530-564`、`D:\workSpace\project\TianChat\filetcpmgr.cpp:1491-1543`。
+- **本轮纠正的理解**：`ID_DOWN_LOAD_FILE_RSP` 使用的是头像等普通资源的 `DownloadInfo`，不能直接写入 `MsgInfo` 的传输状态；聊天文件失败逻辑必须定位在 `ID_FILE_CHAT_DOWN_RSP`。本轮误命中的头像处理器已撤回，当前差异只保留聊天文件路径。
+- **遗留疑问/风险**：当前只处理本地文件打开和写入失败；JSON 解析失败、资源服务器错误回包、socket 断线和上传失败的用户提示仍未统一。重试策略是从第 1 块重新下载，尚未做断点级本地文件校验。
+- **下一步建议**：先在 Qt/VS 环境做手动回归：制造不可写下载目录、验证状态变为 `Failed`、弹出提示、点击气泡后重新走文件下载请求；再处理资源服务器错误回包和结构化日志。
+- **考核结果**：本轮完成功能实现和静态检查，`git diff --check` 通过；客户端已用 Qt 6.8.3 MSVC2022 的 `qmake + nmake` 编译成功，ChatServer1 已用 Visual Studio 2022 的 MSBuild 直接编译 `ChatServer.vcxproj` 成功，但尚未完成端到端验证。失败处理模块暂不标记为已掌握。按要求启动了只读子智能体审查，但其多次超时后被关闭，未返回独立 findings，因此不能把它记为审查通过。
+
+## 2026-08-08 下载写入失败时的进度语义
+
+- **当前代码行为**：`ID_FILE_CHAT_DOWN_RSP` 处理器先把服务端返回的 `current_size` 写入 `_current_size`/`_rsp_size`，只有本地 `QFile::open()` 或完整写入失败时，才把 `_seq`、`_last_confirmed_seq`、`_current_size` 和 `_rsp_size` 重置为 0，并设置 `TransferState::Failed`：`D:\workSpace\project\TianChat\filetcpmgr.cpp:1066-1074`、`:1093-1123`。
+- **语义修正**：清零不是在宣称磁盘上绝对没有字节，而是把任务的“下一次重试起点”重置为第 1 块。当前 `slot_continue_download_file()` 会按 `_seq` 和 `_current_size` 重新请求，序号 1 的写入模式是 `QIODevice::WriteOnly`，因此重试会从头覆盖文件：`D:\workSpace\project\TianChat\filetcpmgr.cpp:1082-1090`、`:1511-1541`。
+- **边界与风险**：如果未来改成断点续传，就不能无条件清零；应保留最后一个完整落盘块的偏移，并保证重试不会把局部写入或旧文件尾部当成有效内容。当前实现选择“失败后从头重试”，所以清零在该策略下自洽，但不代表通用的失败处理方案。

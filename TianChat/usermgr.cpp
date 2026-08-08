@@ -534,9 +534,9 @@ std::shared_ptr<MsgInfo> UserMgr::GetFreeUploadFile() {
     }
 
     for (auto iter = _name_to_msg_info.begin(); iter != _name_to_msg_info.end(); iter++) {
-        //只要传输状态不是暂停则返回一个可用的待传输文件
-        if ((iter.value()->_transfer_state != TransferState::Paused) && 
-            (iter.value()->_transfer_type == TransferType::Upload)) {
+        //只有尚未开始传输的上传任务才由完成回调自动调度。
+        if (iter.value()->_transfer_state == TransferState::None &&
+            iter.value()->_transfer_type == TransferType::Upload) {
             return iter.value();
         }
     }
@@ -552,9 +552,9 @@ std::shared_ptr<MsgInfo> UserMgr::GetFreeDownloadFile() {
     }
 
     for (auto iter = _name_to_msg_info.begin(); iter != _name_to_msg_info.end(); iter++) {
-        //只要传输状态不是暂停则返回一个可用的待传输文件
-        if ((iter.value()->_transfer_state != TransferState::Paused) &&
-            (iter.value()->_transfer_type == TransferType::Download)) {
+        //只有尚未开始传输的下载任务才由完成回调自动调度。
+        if (iter.value()->_transfer_state == TransferState::None &&
+            iter.value()->_transfer_type == TransferType::Download) {
             return iter.value();
         }
     }

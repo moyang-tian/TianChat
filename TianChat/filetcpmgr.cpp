@@ -1092,15 +1092,35 @@ void FileTcpMgr::initHandlers()
 
         if (!file.open(mode)) {
             qDebug() << "Failed to open file for writing:" << clientPath;
-            qDebug() << "Error:" << file.errorString();
+            const QString reason = file.errorString();
+            qDebug() << "Error:" << reason;
+            file_info->_seq = 1;
+            file_info->_last_confirmed_seq = 0;
+            file_info->_current_size = 0;
+            file_info->_rsp_size = 0;
+            file_info->_transfer_state = TransferState::Failed;
+            emit sig_update_download_progress(file_info);
+            emit sig_transfer_failed(file_info, reason);
             return;
         }
 
 
         qint64 bytesWritten = file.write(decodedData);
         if (bytesWritten != decodedData.size()) {
+            const QString reason = QStringLiteral("写入 %1/%2 字节")
+                .arg(bytesWritten)
+                .arg(decodedData.size());
             qDebug() << "Failed to write all data. Written:" << bytesWritten
                      << "Expected:" << decodedData.size();
+            file.close();
+            file_info->_seq = 1;
+            file_info->_last_confirmed_seq = 0;
+            file_info->_current_size = 0;
+            file_info->_rsp_size = 0;
+            file_info->_transfer_state = TransferState::Failed;
+            emit sig_update_download_progress(file_info);
+            emit sig_transfer_failed(file_info, reason);
+            return;
         }
 
         file.close();
@@ -1513,7 +1533,12 @@ void FileTcpMgr::slot_continue_download_file(QString unique_name) {
 	jsonObj_send["uid"] = uid;
 	QJsonDocument doc(jsonObj_send);
 	auto send_data = doc.toJson();
-	FileTcpMgr::GetInstance()->SendData(ID_IMG_CHAT_DOWN_REQ, send_data);
+	if (file_info->_msg_type == MsgType::IMG_MSG) {
+		FileTcpMgr::GetInstance()->SendData(ID_IMG_CHAT_DOWN_REQ, send_data);
+	}
+	else if (file_info->_msg_type == MsgType::FILE_MSG) {
+		FileTcpMgr::GetInstance()->SendData(ID_FILE_CHAT_DOWN_REQ, send_data);
+	}
 
 }
 

@@ -91,6 +91,7 @@ public slots:
     void slot_update_upload_progress(std::shared_ptr<MsgInfo> msg_info);
     void slot_update_download_progress(std::shared_ptr<MsgInfo> msg_info);
     void slot_download_finish(std::shared_ptr<MsgInfo> msg_info, QString file_path);
+    void slot_transfer_failed(std::shared_ptr<MsgInfo> msg_info, QString reason);
 private slots:
     void slot_reset_head();
 };

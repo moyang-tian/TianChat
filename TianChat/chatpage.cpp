@@ -401,6 +401,7 @@ void ChatPage::UpdateFileProgress(std::shared_ptr<MsgInfo> msg_info) {
         auto bubble = iter.value()->getBubble();
         PictureBubble*  pic_bubble = dynamic_cast<PictureBubble*>(bubble);
         pic_bubble->setProgress(msg_info->_rsp_size, msg_info->_total_size);
+        pic_bubble->setState(msg_info->_transfer_state);
     }
 
     if (msg_info->_msg_type == MsgType::FILE_MSG) {
@@ -408,6 +409,7 @@ void ChatPage::UpdateFileProgress(std::shared_ptr<MsgInfo> msg_info) {
         FileBubble*  file_bubble = dynamic_cast<FileBubble*>(bubble);
         file_bubble->setPreviewPixmap(msg_info->_preview_pix);
         file_bubble->setProgress(msg_info->_rsp_size, msg_info->_total_size);
+        file_bubble->setState(msg_info->_transfer_state);
     }
     
 }

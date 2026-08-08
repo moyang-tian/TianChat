@@ -180,6 +180,11 @@ void FileBubble::setMsgInfo(std::shared_ptr<MsgInfo> msg)
         setState(TransferState::Paused);
         return;
     }
+
+    if (_msg_info->_transfer_state == TransferState::Failed) {
+        setState(TransferState::Failed);
+        return;
+    }
 }
 
 void FileBubble::setDownloadFinish(std::shared_ptr<MsgInfo> msg) {

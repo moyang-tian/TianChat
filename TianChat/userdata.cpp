@@ -80,6 +80,7 @@ void ChatThreadData::UpdateProgress(std::shared_ptr<MsgInfo> msg) {
         auto img_chat_data = std::dynamic_pointer_cast<ImgChatData>(iter.value());
         img_chat_data->_msg_info->_rsp_size = msg->_rsp_size;
         img_chat_data->_msg_info->_current_size = msg->_current_size;
+        img_chat_data->_msg_info->_transfer_state = msg->_transfer_state;
     }
 
 
@@ -88,6 +89,7 @@ void ChatThreadData::UpdateProgress(std::shared_ptr<MsgInfo> msg) {
         auto file_chat_data = std::dynamic_pointer_cast<FileChatData>(iter.value());
         file_chat_data->_msg_info->_rsp_size = msg->_rsp_size;
         file_chat_data->_msg_info->_current_size = msg->_current_size;
+        file_chat_data->_msg_info->_transfer_state = msg->_transfer_state;
     }
 }
 
