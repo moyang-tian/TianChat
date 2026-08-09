@@ -1,7 +1,6 @@
 #pragma once
 #include <memory>
 #include <mutex>
-#include <iostream>
 using namespace std;
 template <typename T>
 class Singleton {
@@ -19,12 +18,6 @@ public:
 			});
 
 		return _instance;
-	}
-	void PrintAddress() {
-		std::cout << _instance.get() << endl;
-	}
-	~Singleton() {
-		std::cout << "this is singleton destruct" << std::endl;
 	}
 };
 

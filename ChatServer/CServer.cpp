@@ -1,5 +1,5 @@
 #include "CServer.h"
-#include <iostream>
+#include "Logger.h"
 #include "AsioIOServicePool.h"
 #include "UserMgr.h"
 #include "RedisMgr.h"
@@ -8,14 +8,11 @@
 CServer::CServer(boost::asio::io_context& io_context, short port):_io_context(io_context), _port(port),
 _acceptor(io_context, tcp::endpoint(tcp::v4(),port)), _timer(_io_context, std::chrono::seconds(60))
 {
-	cout << "Server start success, listen on port : " << _port << endl;
-
+	TIANCHAT_LOG_DEBUG("Server started, listen port=" << _port);
 	StartAccept();
 }
 
 CServer::~CServer() {
-	cout << "Server destruct listen on port : " << _port << endl;
-	
 }
 
 void CServer::HandleAccept(shared_ptr<CSession> new_session, const boost::system::error_code& error){
@@ -25,7 +22,7 @@ void CServer::HandleAccept(shared_ptr<CSession> new_session, const boost::system
 		_sessions.insert(make_pair(new_session->GetSessionId(), new_session));
 	}
 	else {
-		cout << "session accept failed, error is " << error.what() << endl;
+		TIANCHAT_LOG_ERROR("session accept failed, error=" << error.what());
 	}
 
 	StartAccept();
@@ -74,7 +71,7 @@ bool CServer::CheckValid(std::string uuid)
 
 void CServer::on_timer(const boost::system::error_code& ec) {
 	if (ec) {
-		std::cout << "timer error: " << ec.message() << std::endl;
+		TIANCHAT_LOG_ERROR("session timer failed, error=" << ec.message());
 		return;
 	}
 	std::vector<std::shared_ptr<CSession>> _expired_sessions;
