@@ -1,7 +1,6 @@
 #pragma once
 #include <string>
 #include "const.h"
-#include <iostream>
 #include <boost/asio.hpp>
 using namespace std;
 using boost::asio::ip::tcp;
@@ -15,7 +14,6 @@ public:
 	}
 
 	~MsgNode() {
-		std::cout << "destruct MsgNode" << endl;
 		delete[] _data;
 	}
 

@@ -1,0 +1,1635 @@
+--- ChatServer/AsioIOServicePool.cpp
+
++++ ChatServer2/AsioIOServicePool.cpp
+
+@@ -1,4 +1,5 @@
+
+ #include "AsioIOServicePool.h"
++#include <iostream>
+ using namespace std;
+ AsioIOServicePool::AsioIOServicePool(std::size_t size):_ioServices(size),
+ _works(size), _nextIOService(0){
+@@ -15,6 +16,7 @@
+
+ }
+ 
+ AsioIOServicePool::~AsioIOServicePool() {
++	std::cout << "AsioIOServicePool destruct" << endl;
+ }
+ 
+ boost::asio::io_context& AsioIOServicePool::GetIOService() {
+
+--- ChatServer/ChatGrpcClient.cpp
+
++++ ChatServer2/ChatGrpcClient.cpp
+
+@@ -5,7 +5,6 @@
+
+ 
+ #include "CSession.h"
+ #include "MysqlMgr.h"
+-#include "Logger.h"
+ 
+ ChatGrpcClient::ChatGrpcClient()
+ {
+@@ -78,7 +77,8 @@
+
+ 		userinfo->desc = root["desc"].asString();
+ 		userinfo->sex = root["sex"].asInt();
+ 		userinfo->icon = root["icon"].asString();
+-	TIANCHAT_LOG_DEBUG("base user info loaded, uid=" << userinfo->uid);
++		std::cout << "user login uid is  " << userinfo->uid << " name  is "
++			<< userinfo->name << " pwd is " << userinfo->pwd << " email is " << userinfo->email << endl;
+ 	}
+ 	else {
+ 		//redis中没有则查询mysql
+
+--- ChatServer/ChatServer.cpp
+
++++ ChatServer2/ChatServer.cpp
+
+@@ -60,33 +60,19 @@
+
+ 		logger_config.service_name = server_name;
+ 	}
+ 	logger_config.max_file_size_bytes = ReadUnsignedConfig(
+-		logger_section,
+-		"MaxFileSizeBytes",
+-		logger_config.max_file_size_bytes);
++		logger_section, "MaxFileSizeBytes", logger_config.max_file_size_bytes);
+ 	logger_config.max_directory_size_bytes = ReadUnsignedConfig(
+-		logger_section,
+-		"MaxDirectorySizeBytes",
+-		logger_config.max_directory_size_bytes);
++		logger_section, "MaxDirectorySizeBytes", logger_config.max_directory_size_bytes);
+ 	logger_config.retention_days = ReadUnsignedConfig(
+-		logger_section,
+-		"RetentionDays",
+-		logger_config.retention_days);
++		logger_section, "RetentionDays", logger_config.retention_days);
+ 	logger_config.max_queue_bytes = ReadUnsignedConfig(
+-		logger_section,
+-		"MaxQueueBytes",
+-		logger_config.max_queue_bytes);
++		logger_section, "MaxQueueBytes", logger_config.max_queue_bytes);
+ 	logger_config.max_entry_bytes = ReadUnsignedConfig(
+-		logger_section,
+-		"MaxEntryBytes",
+-		logger_config.max_entry_bytes);
++		logger_section, "MaxEntryBytes", logger_config.max_entry_bytes);
+ 	logger_config.flush_bytes = ReadUnsignedConfig(
+-		logger_section,
+-		"FlushBytes",
+-		logger_config.flush_bytes);
++		logger_section, "FlushBytes", logger_config.flush_bytes);
+ 	const auto flush_interval_ms = ReadUnsignedConfig(
+-		logger_section,
+-		"FlushIntervalMs",
+-		logger_config.flush_interval_ms);
++		logger_section, "FlushIntervalMs", logger_config.flush_interval_ms);
+ 	if (flush_interval_ms <= std::numeric_limits<uint32_t>::max()) {
+ 		logger_config.flush_interval_ms =
+ 			static_cast<uint32_t>(flush_interval_ms);
+@@ -94,14 +80,14 @@
+
+ 
+ 	auto logger = Logger::GetInstance();
+ 	if (!logger->Start(logger_config)) {
+-		std::cerr << "Logger start failed, ChatServer will not start." << std::endl;
++		std::cerr << "Logger start failed, ChatServer2 will not start." << std::endl;
+ 		return 1;
+ 	}
+ 	if (!logger->WriteAndFlush(LogRequest{
+-		"ChatServer logger started successfully",
++		"ChatServer2 logger started successfully",
+ 		LogLevel::Debug
+ 	})) {
+-		std::cerr << "Logger initial flush failed, ChatServer will not start."
++		std::cerr << "Logger initial flush failed, ChatServer2 will not start."
+ 			<< std::endl;
+ 		logger->Stop();
+ 		return 1;
+@@ -157,11 +143,12 @@
+
+ 
+ 		grpc_server_thread.join();
+ 		pointer_server->StopTimer();
++		pointer_server.reset();
+ 		logger->Stop();
+ 		return 0;
+ 	}
+ 	catch (std::exception& e) {
+-		TIANCHAT_LOG_FLUSH(LogLevel::Error, "ChatServer exception: " << e.what());
++		TIANCHAT_LOG_FLUSH(LogLevel::Error, "ChatServer2 exception: " << e.what());
+ 		logger->Stop();
+ 		return 1;
+ 	}
+
+--- ChatServer/ChatServer.vcxproj
+
++++ ChatServer2/ChatServer.vcxproj
+
+@@ -81,6 +81,7 @@
+
+   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
+     <ClCompile>
+       <WarningLevel>Level3</WarningLevel>
++      <LanguageStandard>stdcpp17</LanguageStandard>
+       <SDLCheck>true</SDLCheck>
+       <PreprocessorDefinitions>WIN32;_DEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+       <ConformanceMode>true</ConformanceMode>
+@@ -93,6 +94,7 @@
+
+   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
+     <ClCompile>
+       <WarningLevel>Level3</WarningLevel>
++      <LanguageStandard>stdcpp17</LanguageStandard>
+       <FunctionLevelLinking>true</FunctionLevelLinking>
+       <IntrinsicFunctions>true</IntrinsicFunctions>
+       <SDLCheck>true</SDLCheck>
+@@ -109,10 +111,10 @@
+
+   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+     <ClCompile>
+       <WarningLevel>Level3</WarningLevel>
++      <LanguageStandard>stdcpp17</LanguageStandard>
+       <SDLCheck>true</SDLCheck>
+       <PreprocessorDefinitions>_DEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+       <ConformanceMode>true</ConformanceMode>
+-      <LanguageStandard>stdcpp17</LanguageStandard>
+     </ClCompile>
+     <Link>
+       <SubSystem>Console</SubSystem>
+@@ -122,12 +124,12 @@
+
+   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+     <ClCompile>
+       <WarningLevel>Level3</WarningLevel>
++      <LanguageStandard>stdcpp17</LanguageStandard>
+       <FunctionLevelLinking>true</FunctionLevelLinking>
+       <IntrinsicFunctions>true</IntrinsicFunctions>
+       <SDLCheck>true</SDLCheck>
+       <PreprocessorDefinitions>NDEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+       <ConformanceMode>true</ConformanceMode>
+-      <LanguageStandard>stdcpp17</LanguageStandard>
+     </ClCompile>
+     <Link>
+       <SubSystem>Console</SubSystem>
+@@ -145,10 +147,7 @@
+
+     <ClCompile Include="CServer.cpp" />
+     <ClCompile Include="CSession.cpp" />
+     <ClCompile Include="DistLock.cpp" />
+-    <ClCompile Include="Logger.cpp">
+-      <ShowIncludes Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ShowIncludes>
+-      <ShowIncludes Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ShowIncludes>
+-    </ClCompile>
++    <ClCompile Include="Logger.cpp" />
+     <ClCompile Include="LogicSystem.cpp" />
+     <ClCompile Include="message.grpc.pb.cc" />
+     <ClCompile Include="message.pb.cc" />
+@@ -185,6 +184,7 @@
+
+   </ItemGroup>
+   <ItemGroup>
+     <None Include="config.ini" />
++    <None Include="LogicSystem.pp" />
+     <None Include="message.proto" />
+     <None Include="mysqlcppconn-10-vs14.dll" />
+     <None Include="mysqlcppconnx-2-vs14.dll" />
+
+--- ChatServer/ChatServer.vcxproj.filters
+
++++ ChatServer2/ChatServer.vcxproj.filters
+
+@@ -57,19 +57,19 @@
+
+     <ClCompile Include="ChatGrpcClient.cpp">
+       <Filter>源文件</Filter>
+     </ClCompile>
+-    <ClCompile Include="UserMgr.cpp">
++    <ClCompile Include="ChatServiceImpl.cpp">
+       <Filter>源文件</Filter>
+     </ClCompile>
+-    <ClCompile Include="ChatServiceImpl.cpp">
++    <ClCompile Include="UserMgr.cpp">
+       <Filter>源文件</Filter>
+     </ClCompile>
+     <ClCompile Include="DistLock.cpp">
+       <Filter>源文件</Filter>
+     </ClCompile>
+-    <ClCompile Include="utils.cpp">
++    <ClCompile Include="Logger.cpp">
+       <Filter>源文件</Filter>
+     </ClCompile>
+-    <ClCompile Include="Logger.cpp">
++    <ClCompile Include="utils.cpp">
+       <Filter>源文件</Filter>
+     </ClCompile>
+   </ItemGroup>
+@@ -122,19 +122,19 @@
+
+     <ClInclude Include="ChatGrpcClient.h">
+       <Filter>头文件</Filter>
+     </ClInclude>
+-    <ClInclude Include="UserMgr.h">
++    <ClInclude Include="ChatServiceImpl.h">
+       <Filter>头文件</Filter>
+     </ClInclude>
+-    <ClInclude Include="ChatServiceImpl.h">
++    <ClInclude Include="UserMgr.h">
+       <Filter>头文件</Filter>
+     </ClInclude>
+     <ClInclude Include="DistLock.h">
+       <Filter>头文件</Filter>
+     </ClInclude>
+-    <ClInclude Include="utils.h">
++    <ClInclude Include="Logger.h">
+       <Filter>头文件</Filter>
+     </ClInclude>
+-    <ClInclude Include="Logger.h">
++    <ClInclude Include="utils.h">
+       <Filter>头文件</Filter>
+     </ClInclude>
+   </ItemGroup>
+@@ -143,5 +143,6 @@
+
+     <None Include="message.proto" />
+     <None Include="mysqlcppconn-10-vs14.dll" />
+     <None Include="mysqlcppconnx-2-vs14.dll" />
++    <None Include="LogicSystem.pp" />
+   </ItemGroup>
+ </Project>
+
+--- ChatServer/ChatServiceImpl.cpp
+
++++ ChatServer2/ChatServiceImpl.cpp
+
+@@ -7,7 +7,6 @@
+
+ #include "RedisMgr.h"
+ #include "MysqlMgr.h"
+ #include "utils.h"
+-#include "Logger.h"
+ 
+ ChatServiceImpl::ChatServiceImpl()
+ {
+@@ -157,7 +156,8 @@
+
+ 		userinfo->desc = root["desc"].asString();
+ 		userinfo->sex = root["sex"].asInt();
+ 		userinfo->icon = root["icon"].asString();
+-	TIANCHAT_LOG_DEBUG("base user info loaded, uid=" << userinfo->uid);
++		std::cout << "user login uid is  " << userinfo->uid << " name  is "
++			<< userinfo->name << " pwd is " << userinfo->pwd << " email is " << userinfo->email << endl;
+ 	}
+ 	else {
+ 		//redis中没有则查询mysql
+
+--- ChatServer/ConfigMgr.cpp
+
++++ ChatServer2/ConfigMgr.cpp
+
+@@ -4,6 +4,7 @@
+
+ 	boost::filesystem::path current_path = boost::filesystem::current_path();
+ 	// 构建config.ini文件的完整路径  
+ 	boost::filesystem::path config_path = current_path / "config.ini";
++	std::cout << "Config path: " << config_path << std::endl;
+ 
+ 	// 使用Boost.PropertyTree来读取INI文件  
+ 	boost::property_tree::ptree pt;
+@@ -28,6 +29,16 @@
+
+ 		_config_map[section_name] = sectionInfo;
+ 	}
+ 
++	// 输出所有的section和key-value对  
++	for (const auto& section_entry : _config_map) {
++		const std::string& section_name = section_entry.first;
++		SectionInfo section_config = section_entry.second;
++		std::cout << "[" << section_name << "]" << std::endl;
++		for (const auto& key_value_pair : section_config._section_datas) {
++			std::cout << key_value_pair.first << "=" << key_value_pair.second << std::endl;
++		}
++	}
++
+ }
+ 
+ std::string ConfigMgr::GetValue(const std::string& section, const std::string& key) {
+
+--- ChatServer/CServer.cpp
+
++++ ChatServer2/CServer.cpp
+
+@@ -1,4 +1,5 @@
+
+ #include "CServer.h"
++#include <iostream>
+ #include "Logger.h"
+ #include "AsioIOServicePool.h"
+ #include "UserMgr.h"
+@@ -8,11 +9,14 @@
+
+ CServer::CServer(boost::asio::io_context& io_context, short port):_io_context(io_context), _port(port),
+ _acceptor(io_context, tcp::endpoint(tcp::v4(),port)), _timer(_io_context, std::chrono::seconds(60))
+ {
+-	TIANCHAT_LOG_DEBUG("Server started, listen port=" << _port);
++	TIANCHAT_LOG_DEBUG("ChatServer2 started, listen port=" << _port);
++
+ 	StartAccept();
+ }
+ 
+ CServer::~CServer() {
++	TIANCHAT_LOG_DEBUG("ChatServer2 stopped, listen port=" << _port);
++	
+ }
+ 
+ void CServer::HandleAccept(shared_ptr<CSession> new_session, const boost::system::error_code& error){
+@@ -22,7 +26,7 @@
+
+ 		_sessions.insert(make_pair(new_session->GetSessionId(), new_session));
+ 	}
+ 	else {
+-		TIANCHAT_LOG_ERROR("session accept failed, error=" << error.what());
++		TIANCHAT_LOG_ERROR("ChatServer2 session accept failed, error=" << error.what());
+ 	}
+ 
+ 	StartAccept();
+@@ -71,7 +75,7 @@
+
+ 
+ void CServer::on_timer(const boost::system::error_code& ec) {
+ 	if (ec) {
+-		TIANCHAT_LOG_ERROR("session timer failed, error=" << ec.message());
++		TIANCHAT_LOG_ERROR("ChatServer2 timer failed, error=" << ec.message());
+ 		return;
+ 	}
+ 	std::vector<std::shared_ptr<CSession>> _expired_sessions;
+
+--- ChatServer/CSession.cpp
+
++++ ChatServer2/CSession.cpp
+
+@@ -9,7 +9,6 @@
+
+ #include "RedisMgr.h"
+ #include "ConfigMgr.h"
+ #include "MysqlMgr.h"
+-#include "Logger.h"
+ 
+ CSession::CSession(boost::asio::io_context& io_context, CServer* server):
+ 	_socket(io_context), _server(server), _b_close(false),_b_head_parse(false), _user_uid(0){
+@@ -19,7 +18,7 @@
+
+ 	_last_heartbeat = std::time(nullptr);
+ }
+ CSession::~CSession() {
+-
++	std::cout << "~CSession destruct" << endl;
+ }
+ 
+ tcp::socket& CSession::GetSocket() {
+@@ -48,7 +47,7 @@
+
+ 	std::lock_guard<std::mutex> lock(_send_lock);
+ 	int send_que_size = _send_que.size();
+ 	if (send_que_size > MAX_SENDQUE) {
+-	TIANCHAT_LOG_WARNING("session send queue full, session=" << _session_id << ", size=" << MAX_SENDQUE);
++		std::cout << "session: " << _session_id << " send que fulled, size is " << MAX_SENDQUE << endl;
+ 		return;
+ 	}
+ 
+@@ -65,7 +64,7 @@
+
+ 	std::lock_guard<std::mutex> lock(_send_lock);
+ 	int send_que_size = _send_que.size();
+ 	if (send_que_size > MAX_SENDQUE) {
+-	TIANCHAT_LOG_WARNING("session send queue full, session=" << _session_id << ", size=" << MAX_SENDQUE);
++		std::cout << "session: " << _session_id << " send que fulled, size is " << MAX_SENDQUE << endl;
+ 		return;
+ 	}
+ 
+@@ -94,14 +93,15 @@
+
+ 	asyncReadFull(total_len, [self, this, total_len](const boost::system::error_code& ec, std::size_t bytes_transfered) {
+ 		try {
+ 			if (ec) {
+-	TIANCHAT_LOG_ERROR("session read failed, error=" << ec.what());
++				std::cout << "handle read failed, error is " << ec.what() << endl;
+ 				Close();
+ 				DealExceptionSession();
+ 				return;
+ 			}
+ 
+ 			if (bytes_transfered < total_len) {
+-	TIANCHAT_LOG_ERROR("session read length mismatch, read=" << bytes_transfered << ", total=" << total_len);
++				std::cout << "read length not match, read [" << bytes_transfered << "] , total ["
++					<< total_len<<"]" << endl;
+ 				Close();
+ 				_server->ClearSession(_session_id);
+ 				return;
+@@ -116,7 +116,7 @@
+
+ 			memcpy(_recv_msg_node->_data , _data , bytes_transfered);
+ 			_recv_msg_node->_cur_len += bytes_transfered;
+ 			_recv_msg_node->_data[_recv_msg_node->_total_len] = '\0';
+-	TIANCHAT_LOG_DEBUG("received message body, session=" << _session_id << ", bytes=" << bytes_transfered);
++			cout << "receive data is " << _recv_msg_node->_data << endl;
+ 			//更新session心跳时间
+ 			UpdateHeartbeat();
+ 			//此处将消息投递到逻辑队列中
+@@ -125,7 +125,7 @@
+
+ 			AsyncReadHead(HEAD_TOTAL_LEN);
+ 		}
+ 		catch (std::exception& e) {
+-	TIANCHAT_LOG_ERROR("session read exception, error=" << e.what());
++			std::cout << "Exception code is " << e.what() << endl;
+ 		}
+ 		});
+ }
+@@ -136,14 +136,15 @@
+
+ 	asyncReadFull(HEAD_TOTAL_LEN, [self, this](const boost::system::error_code& ec, std::size_t bytes_transfered) {
+ 		try {
+ 			if (ec) {
+-	TIANCHAT_LOG_ERROR("session read failed, error=" << ec.what());
++				std::cout << "handle read failed, error is " << ec.what() << endl;
+ 				Close();
+ 				DealExceptionSession();
+ 				return;
+ 			}
+ 
+ 			if (bytes_transfered < HEAD_TOTAL_LEN) {
+-	TIANCHAT_LOG_ERROR("session read length mismatch, read=" << bytes_transfered << ", total=" << HEAD_TOTAL_LEN);
++				std::cout << "read length not match, read [" << bytes_transfered << "] , total ["
++					<< HEAD_TOTAL_LEN << "]" << endl;
+ 				Close();
+ 				_server->ClearSession(_session_id);
+ 				return;
+@@ -163,10 +164,10 @@
+
+ 			memcpy(&msg_id, _recv_head_node->_data, HEAD_ID_LEN);
+ 			//网络字节序转化为本地字节序
+ 			msg_id = boost::asio::detail::socket_ops::network_to_host_short(msg_id);
+-	TIANCHAT_LOG_DEBUG("received message id=" << msg_id);
++			std::cout << "msg_id is " << msg_id << endl;
+ 			//id非法
+ 			if (msg_id > MAX_LENGTH) {
+-	TIANCHAT_LOG_ERROR("invalid message id=" << msg_id);
++				std::cout << "invalid msg_id is " << msg_id << endl;
+ 				_server->ClearSession(_session_id);
+ 				return;
+ 			}
+@@ -174,10 +175,11 @@
+
+ 			memcpy(&msg_len, _recv_head_node->_data + HEAD_ID_LEN, HEAD_DATA_LEN);
+ 			//网络字节序转化为本地字节序
+ 			msg_len = boost::asio::detail::socket_ops::network_to_host_short(msg_len);
+-	TIANCHAT_LOG_DEBUG("received message length=" << msg_len);
++			std::cout << "msg_len is " << msg_len << endl;
++
+ 			//id非法
+ 			if (msg_len > MAX_LENGTH) {
+-	TIANCHAT_LOG_ERROR("invalid message length=" << msg_len);
++				std::cout << "invalid data length is " << msg_len << endl;
+ 				_server->ClearSession(_session_id);
+ 				return;
+ 			}
+@@ -186,7 +188,7 @@
+
+ 			AsyncReadBody(msg_len);
+ 		}
+ 		catch (std::exception& e) {
+-	TIANCHAT_LOG_ERROR("session read exception, error=" << e.what());
++			std::cout << "Exception code is " << e.what() << endl;
+ 		}
+ 		});
+ }
+@@ -197,6 +199,7 @@
+
+ 		auto self = shared_from_this();
+ 		if (!error) {
+ 			std::lock_guard<std::mutex> lock(_send_lock);
++			//cout << "send data " << _send_que.front()->_data+HEAD_LENGTH << endl;
+ 			_send_que.pop();
+ 			if (!_send_que.empty()) {
+ 				auto& msgnode = _send_que.front();
+@@ -205,13 +208,13 @@
+
+ 			}
+ 		}
+ 		else {
+-	TIANCHAT_LOG_ERROR("session write failed, error=" << error.what());
++			std::cout << "handle write failed, error is " << error.what() << endl;
+ 			Close();
+ 			DealExceptionSession();
+ 		}
+ 	}
+ 	catch (std::exception& e) {
+-	TIANCHAT_LOG_ERROR("session write exception, error=" << e.what());
++		std::cerr << "Exception code : " << e.what() << endl;
+ 	}
+ 	
+ }
+@@ -305,7 +308,7 @@
+
+ bool CSession::IsHeartbeatExpired(std::time_t& now) {
+ 	double diff_sec = std::difftime(now, _last_heartbeat);
+ 	if (diff_sec > 20) {
+-	TIANCHAT_LOG_WARNING("heartbeat expired, session=" << _session_id);
++		std::cout << "heartbeat expired, session id is  " << _session_id << endl;
+ 		return true;
+ 	}
+ 
+
+--- ChatServer/LogicSystem.cpp
+
++++ ChatServer2/LogicSystem.cpp
+
+@@ -9,7 +9,6 @@
+
+ #include <string>
+ #include "CServer.h"
+ #include "utils.h"
+-#include "Logger.h"
+ #include <vector>
+ 
+ using namespace std;
+@@ -34,12 +33,13 @@
+
+ }
+ 
+ LogicSystem::~LogicSystem(){
+-    {
+-        std::lock_guard<std::mutex> lock(_mutex);
+-        _b_stop = true;
+-    }
+-    _consume.notify_all();
+-    _worker_thread.join();
++	{
++		std::lock_guard<mutex> lock(_mutex);
++		_b_stop = true;
++	}
++
++	_consume.notify_all();
++	_worker_thread.join();
+ }
+ 
+ void LogicSystem::PostMsgToQue(shared_ptr < LogicNode> msg) {
+@@ -58,34 +58,73 @@
+
+ }
+ 
+ 
++//void LogicSystem::DealMsg() {
++//	for (;;) {
++//		std::unique_lock<std::mutex> unique_lk(_mutex);
++//		//判断队列为空则用条件变量阻塞等待，并释放锁
++//		while (_msg_que.empty() && !_b_stop) {
++//			_consume.wait(unique_lk);
++//		}
++//
++//		//判断是否为关闭状态，把所有逻辑执行完后则退出循环
++//		if (_b_stop ) {
++//			while (!_msg_que.empty()) {
++//				auto msg_node = _msg_que.front();
++//				cout << "recv_msg id  is " << msg_node->_recvnode->_msg_id << endl;
++//				auto call_back_iter = _fun_callbacks.find(msg_node->_recvnode->_msg_id);
++//				if (call_back_iter == _fun_callbacks.end()) {
++//					_msg_que.pop();
++//					continue;
++//				}
++//				call_back_iter->second(msg_node->_session, msg_node->_recvnode->_msg_id,
++//					std::string(msg_node->_recvnode->_data, msg_node->_recvnode->_cur_len));
++//				_msg_que.pop();
++//			}
++//			break;
++//		}
++//
++//		//如果没有停服，且说明队列中有数据
++//		auto msg_node = _msg_que.front();
++//		cout << "recv_msg id  is " << msg_node->_recvnode->_msg_id << endl;
++//		auto call_back_iter = _fun_callbacks.find(msg_node->_recvnode->_msg_id);
++//		if (call_back_iter == _fun_callbacks.end()) {
++//			_msg_que.pop();
++//			std::cout << "msg id [" << msg_node->_recvnode->_msg_id << "] handler not found" << std::endl;
++//			continue;
++//		}
++//		call_back_iter->second(msg_node->_session, msg_node->_recvnode->_msg_id, 
++//			std::string(msg_node->_recvnode->_data, msg_node->_recvnode->_cur_len));
++//		_msg_que.pop();
++//	}
++//}
++
+ void LogicSystem::DealMsg() {
+-    for (;;) {
+-        std::shared_ptr<LogicNode> msg_node;
+-        {
+-            std::unique_lock<std::mutex> lock(_mutex);
+-            _consume.wait(lock, [this] {
+-                return _b_stop || !_msg_que.empty();
+-            });
+-
+-            // On shutdown, finish accepted messages before leaving the worker.
+-            if (_msg_que.empty()) {
+-                break;
+-            }
+-            msg_node = _msg_que.front();
+-            _msg_que.pop();
+-        } // Release the queue lock before logging and executing business code.
+-
+-        const auto msg_id = msg_node->_recvnode->_msg_id;
+-        TIANCHAT_LOG_DEBUG("processing message id=" << msg_id);
+-        auto it = _fun_callbacks.find(msg_id);
+-        if (it == _fun_callbacks.end()) {
+-            TIANCHAT_LOG_WARNING("message handler not found, id=" << msg_id);
+-            continue;
+-        }
+-        it->second(msg_node->_session, msg_id,
+-            std::string(msg_node->_recvnode->_data,
+-                msg_node->_recvnode->_cur_len));
+-    }
++	for (;;) {
++		std::shared_ptr<LogicNode> msg_node;
++		{
++			std::unique_lock<std::mutex> lock(_mutex);
++			_consume.wait(lock, [this] {
++				return _b_stop || !_msg_que.empty();
++				});
++
++			if (_msg_que.empty()) { // 此时是已停止且没有待处理任务
++				break;
++			}
++
++			msg_node = _msg_que.front();
++			_msg_que.pop();
++		} // lock 在这里析构，自动解锁
++
++		const auto msg_id = msg_node->_recvnode->_msg_id;
++		auto it = _fun_callbacks.find(msg_id);
++		if (it == _fun_callbacks.end()) {
++			continue;
++		}
++
++		it->second(msg_node->_session, msg_id,
++			std::string(msg_node->_recvnode->_data,
++				msg_node->_recvnode->_cur_len));
++	}
+ }
+ 
+ void LogicSystem::RegisterCallBacks() {
+@@ -130,7 +169,8 @@
+
+ 	reader.parse(msg_data, root);
+ 	auto uid = root["uid"].asInt();
+ 	auto token = root["token"].asString();
+-	TIANCHAT_LOG_INFO("user login request, uid=" << uid);
++	std::cout << "user login uid is  " << uid << " user token  is "
++		<< token << endl;
+ 
+ 	Json::Value  rtvalue;
+ 	Defer defer([this, &rtvalue, session]() {
+@@ -269,7 +309,7 @@
+
+ 	Json::Value root;
+ 	reader.parse(msg_data, root);
+ 	auto uid_str = root["uid"].asString();
+-	TIANCHAT_LOG_DEBUG("user search request, key=" << uid_str);
++	std::cout << "user SearchInfo uid is  " << uid_str << endl;
+ 
+ 	Json::Value  rtvalue;
+ 
+@@ -297,7 +337,8 @@
+
+ 	auto desc = root["applyname"].asString();
+ 	auto bakname = root["bakname"].asString();
+ 	auto touid = root["touid"].asInt();
+-	TIANCHAT_LOG_INFO("friend apply request, uid=" << uid << ", touid=" << touid);
++	std::cout << "user login uid is  " << uid << " applydesc  is "
++		<< desc << " bakname is " << bakname << " touid is " << touid << endl;
+ 
+ 	Json::Value  rtvalue;
+ 	rtvalue["error"] = ErrorCodes::Success;
+@@ -375,7 +416,7 @@
+
+ 	auto uid = root["fromuid"].asInt();
+ 	auto touid = root["touid"].asInt();
+ 	auto back_name = root["back"].asString();
+-	TIANCHAT_LOG_INFO("friend authentication request, uid=" << uid << ", touid=" << touid);
++	std::cout << "from " << uid << " auth friend to " << touid << std::endl;
+ 
+ 	Json::Value  rtvalue;
+ 	rtvalue["error"] = ErrorCodes::Success;
+@@ -508,8 +549,8 @@
+
+ 	for (const auto& txt_obj : arrays) {
+ 		auto content = txt_obj["content"].asString();
+ 		auto unique_id = txt_obj["unique_id"].asString();
+-	TIANCHAT_LOG_DEBUG("text message content length=" << content.size());
+-	TIANCHAT_LOG_DEBUG("text message unique id=" << unique_id);
++		std::cout << "content is " << content << std::endl;
++		std::cout << "unique_id is " << unique_id << std::endl;
+ 		auto chat_msg = std::make_shared<ChatMessage>();
+ 		chat_msg->chat_time = timestamp;
+ 		chat_msg->sender_id = uid;
+@@ -589,7 +630,7 @@
+
+ 	Json::Value root;
+ 	reader.parse(msg_data, root);
+ 	auto uid = root["fromuid"].asInt();
+-	TIANCHAT_LOG_DEBUG("heartbeat received, uid=" << uid);
++	std::cout << "receive heart beat msg, uid is " << uid << std::endl;
+ 	Json::Value  rtvalue;
+ 	rtvalue["error"] = ErrorCodes::Success;
+ 	session->Send(rtvalue.toStyledString(), ID_HEART_BEAT_RSP);
+@@ -626,7 +667,8 @@
+
+ 		auto desc = root["desc"].asString();
+ 		auto sex = root["sex"].asInt();
+ 		auto icon = root["icon"].asString();
+-	TIANCHAT_LOG_DEBUG("user info loaded, uid=" << uid);
++		std::cout << "user  uid is  " << uid << " name  is "
++			<< name << " pwd is " << pwd << " email is " << email <<" icon is " << icon << endl;
+ 
+ 		rtvalue["uid"] = uid;
+ 		rtvalue["pwd"] = pwd;
+@@ -694,7 +736,8 @@
+
+ 		auto desc = root["desc"].asString();
+ 		auto sex = root["sex"].asInt();
+ 		auto icon = root["icon"].asString();
+-	TIANCHAT_LOG_DEBUG("user info loaded, uid=" << uid);
++		std::cout << "user  uid is  " << uid << " name  is "
++			<< name << " pwd is " << pwd << " email is " << email << endl;
+ 
+ 		rtvalue["uid"] = uid;
+ 		rtvalue["pwd"] = pwd;
+@@ -757,7 +800,8 @@
+
+ 		userinfo->desc = root["desc"].asString();
+ 		userinfo->sex = root["sex"].asInt();
+ 		userinfo->icon = root["icon"].asString();
+-	TIANCHAT_LOG_DEBUG("base user info loaded, uid=" << userinfo->uid);
++		std::cout << "user login uid is  " << userinfo->uid << " name  is "
++			<< userinfo->name << " pwd is " << userinfo->pwd << " email is " << userinfo->email << endl;
+ 	}
+ 	else {
+ 		//redis中没有则查询mysql
+@@ -805,7 +849,7 @@
+
+ 	reader.parse(msg_data, root);
+ 	auto uid = root["uid"].asInt();
+ 	int last_id = root["thread_id"].asInt();
+-	TIANCHAT_LOG_DEBUG("load chat threads, uid=" << uid);
++	std::cout << "get uid  threads  " << uid << std::endl;
+ 
+ 	Json::Value  rtvalue;
+ 	rtvalue["error"] = ErrorCodes::Success;
+
+--- ChatServer/MsgNode.h
+
++++ ChatServer2/MsgNode.h
+
+@@ -1,6 +1,7 @@
+
+ #pragma once
+ #include <string>
+ #include "const.h"
++#include <iostream>
+ #include <boost/asio.hpp>
+ using namespace std;
+ using boost::asio::ip::tcp;
+@@ -14,6 +15,7 @@
+
+ 	}
+ 
+ 	~MsgNode() {
++		std::cout << "destruct MsgNode" << endl;
+ 		delete[] _data;
+ 	}
+ 
+
+--- ChatServer/MysqlDao.cpp
+
++++ ChatServer2/MysqlDao.cpp
+
+@@ -1,6 +1,5 @@
+
+ #include "MysqlDao.h"
+ #include "ConfigMgr.h"
+-#include "Logger.h"
+ 
+ MysqlDao::MysqlDao()
+ {
+@@ -41,7 +40,7 @@
+
+ 		std::unique_ptr<sql::ResultSet> res(stmtResult->executeQuery("SELECT @result AS result"));
+ 		if (res->next()) {
+ 			int result = res->getInt("result");
+-
++			std::cout << "Result: " << result << std::endl;
+ 			pool_->returnConnection(std::move(con));
+ 			return result;
+ 		}
+@@ -50,7 +49,9 @@
+
+ 	}
+ 	catch (sql::SQLException& e) {
+ 		pool_->returnConnection(std::move(con));
+-	TIANCHAT_LOG_ERROR("MySQL SQLException: " << e.what() << ", error_code=" << e.getErrorCode() << ", sql_state=" << e.getSQLState());
++		std::cerr << "SQLException: " << e.what();
++		std::cerr << " (MySQL error code: " << e.getErrorCode();
++		std::cerr << ", SQLState: " << e.getSQLState() << " )" << std::endl;
+ 		return -1;
+ 	}
+ }
+@@ -73,7 +74,7 @@
+
+ 
+ 		// ?????????
+ 		while (res->next()) {
+-
++			std::cout << "Check Email: " << res->getString("email") << std::endl;
+ 			if (email != res->getString("email")) {
+ 				pool_->returnConnection(std::move(con));
+ 				return false;
+@@ -85,7 +86,9 @@
+
+ 	}
+ 	catch (sql::SQLException& e) {
+ 		pool_->returnConnection(std::move(con));
+-	TIANCHAT_LOG_ERROR("MySQL SQLException: " << e.what() << ", error_code=" << e.getErrorCode() << ", sql_state=" << e.getSQLState());
++		std::cerr << "SQLException: " << e.what();
++		std::cerr << " (MySQL error code: " << e.getErrorCode();
++		std::cerr << ", SQLState: " << e.getSQLState() << " )" << std::endl;
+ 		return false;
+ 	}
+ }
+@@ -107,13 +110,15 @@
+
+ 		// ???????
+ 		int updateCount = pstmt->executeUpdate();
+ 
+-
++		std::cout << "Updated rows: " << updateCount << std::endl;
+ 		pool_->returnConnection(std::move(con));
+ 		return true;
+ 	}
+ 	catch (sql::SQLException& e) {
+ 		pool_->returnConnection(std::move(con));
+-	TIANCHAT_LOG_ERROR("MySQL SQLException: " << e.what() << ", error_code=" << e.getErrorCode() << ", sql_state=" << e.getSQLState());
++		std::cerr << "SQLException: " << e.what();
++		std::cerr << " (MySQL error code: " << e.getErrorCode();
++		std::cerr << ", SQLState: " << e.getSQLState() << " )" << std::endl;
+ 		return false;
+ 	}
+ }
+@@ -140,7 +145,7 @@
+
+ 		while (res->next()) {
+ 			origin_pwd = res->getString("pwd");
+ 			// ??????????????
+-
++			std::cout << "Password: " << origin_pwd << std::endl;
+ 			break;
+ 		}
+ 
+@@ -154,7 +159,9 @@
+
+ 		return true;
+ 	}
+ 	catch (sql::SQLException& e) {
+-	TIANCHAT_LOG_ERROR("MySQL SQLException: " << e.what() << ", error_code=" << e.getErrorCode() << ", sql_state=" << e.getSQLState());
++		std::cerr << "SQLException: " << e.what();
++		std::cerr << " (MySQL error code: " << e.getErrorCode();
++		std::cerr << ", SQLState: " << e.getSQLState() << " )" << std::endl;
+ 		return false;
+ 	}
+ }
+@@ -191,7 +198,9 @@
+
+ 		return true;
+ 	}
+ 	catch (sql::SQLException& e) {
+-	TIANCHAT_LOG_ERROR("MySQL SQLException: " << e.what() << ", error_code=" << e.getErrorCode() << ", sql_state=" << e.getSQLState());
++		std::cerr << "SQLException: " << e.what();
++		std::cerr << " (MySQL error code: " << e.getErrorCode();
++		std::cerr << ", SQLState: " << e.getSQLState() << " )" << std::endl;
+ 		return false;
+ 	}
+ 
+@@ -224,7 +233,9 @@
+
+ 		return true;
+ 	}
+ 	catch (sql::SQLException& e) {
+-	TIANCHAT_LOG_ERROR("MySQL SQLException: " << e.what() << ", error_code=" << e.getErrorCode() << ", sql_state=" << e.getSQLState());
++		std::cerr << "SQLException: " << e.what();
++		std::cerr << " (MySQL error code: " << e.getErrorCode();
++		std::cerr << ", SQLState: " << e.getSQLState() << " )" << std::endl;
+ 		return false;
+ 	}
+ 
+@@ -417,7 +428,7 @@
+
+ 				tx_data->set_thread_id(threadId);
+ 				tx_data->set_unique_id("");
+ 				tx_data->set_status(2);
+-
++				std::cout << "addfriend insert message success" << std::endl;
+ 				chat_datas.push_back(tx_data);
+ 			}
+ 			else {
+@@ -468,7 +479,7 @@
+
+ 
+ 		// ??????
+ 		con->_con->commit();
+-
++		std::cout << "addfriend insert friends success" << std::endl;
+ 
+ 		return true;
+ 	}
+@@ -477,11 +488,13 @@
+
+ 		if (con) {
+ 			con->_con->rollback();
+ 		}
+-	TIANCHAT_LOG_ERROR("MySQL SQLException: " << e.what() << ", error_code=" << e.getErrorCode() << ", sql_state=" << e.getSQLState());
++		std::cerr << "SQLException: " << e.what();
++		std::cerr << " (MySQL error code: " << e.getErrorCode();
++		std::cerr << ", SQLState: " << e.getSQLState() << " )" << std::endl;
+ 
+ 		// ?????????????1213???????????????
+ 		if (e.getErrorCode() == 1213) {
+-	TIANCHAT_LOG_WARNING("MySQL deadlock detected; retry may be required");
++			std::cerr << "Deadlock detected, consider retry" << std::endl;
+ 		}
+ 
+ 		return false;
+@@ -527,7 +540,9 @@
+
+ 		return user_ptr;
+ 	}
+ 	catch (sql::SQLException& e) {
+-	TIANCHAT_LOG_ERROR("MySQL SQLException: " << e.what() << ", error_code=" << e.getErrorCode() << ", sql_state=" << e.getSQLState());
++		std::cerr << "SQLException: " << e.what();
++		std::cerr << " (MySQL error code: " << e.getErrorCode();
++		std::cerr << ", SQLState: " << e.getSQLState() << " )" << std::endl;
+ 		return nullptr;
+ 	}
+ }
+@@ -567,7 +582,9 @@
+
+ 		return user_ptr;
+ 	}
+ 	catch (sql::SQLException& e) {
+-	TIANCHAT_LOG_ERROR("MySQL SQLException: " << e.what() << ", error_code=" << e.getErrorCode() << ", sql_state=" << e.getSQLState());
++		std::cerr << "SQLException: " << e.what();
++		std::cerr << " (MySQL error code: " << e.getErrorCode();
++		std::cerr << ", SQLState: " << e.getSQLState() << " )" << std::endl;
+ 		return nullptr;
+ 	}
+ }
+@@ -608,7 +625,9 @@
+
+ 		return true;
+ 	}
+ 	catch (sql::SQLException& e) {
+-	TIANCHAT_LOG_ERROR("MySQL SQLException: " << e.what() << ", error_code=" << e.getErrorCode() << ", sql_state=" << e.getSQLState());
++		std::cerr << "SQLException: " << e.what();
++		std::cerr << " (MySQL error code: " << e.getErrorCode();
++		std::cerr << ", SQLState: " << e.getSQLState() << " )" << std::endl;
+ 		return false;
+ 	}
+ }
+@@ -649,7 +668,9 @@
+
+ 		return true;
+ 	}
+ 	catch (sql::SQLException& e) {
+-	TIANCHAT_LOG_ERROR("MySQL SQLException: " << e.what() << ", error_code=" << e.getErrorCode() << ", sql_state=" << e.getSQLState());
++		std::cerr << "SQLException: " << e.what();
++		std::cerr << " (MySQL error code: " << e.getErrorCode();
++		std::cerr << ", SQLState: " << e.getSQLState() << " )" << std::endl;
+ 		return false;
+ 	}
+ 
+@@ -739,7 +760,9 @@
+
+ 		threads = std::move(tmp);
+ 	}
+ 	catch (sql::SQLException& e) {
+-	TIANCHAT_LOG_ERROR("MySQL SQLException: " << e.what() << ", error_code=" << e.getErrorCode() << ", sql_state=" << e.getSQLState());
++		std::cerr << "SQLException: " << e.what()
++			<< " (MySQL error code: " << e.getErrorCode()
++			<< ", SQLState: " << e.getSQLState() << ")\n";
+ 		return false;
+ 	}
+ 
+@@ -838,7 +861,8 @@
+
+ 			}
+ 		}
+ 
+-	TIANCHAT_LOG_ERROR("MySQL SQLException: " << e.what() << ", error_code=" << e.getErrorCode());
++		std::cerr << "SQLException: " << e.what()
++			<< " (Code: " << e.getErrorCode() << ")" << std::endl;
+ 		return false;
+ 	}
+ 	return false;
+@@ -910,7 +934,7 @@
+
+ 		return page_res;
+ 	}
+ 	catch (sql::SQLException& e) {
+-	TIANCHAT_LOG_ERROR("MySQL SQLException: " << e.what());
++		std::cerr << "SQLException: " << e.what() << std::endl;
+ 		conn->rollback();
+ 		return nullptr;
+ 	}
+@@ -976,7 +1000,7 @@
+
+ 		return true;
+ 	}
+ 	catch (sql::SQLException& e) {
+-	TIANCHAT_LOG_ERROR("MySQL SQLException: " << e.what());
++		std::cerr << "SQLException: " << e.what() << std::endl;
+ 		conn->rollback();
+ 		return false;
+ 	}
+@@ -1034,7 +1058,7 @@
+
+ 		return true;
+ 	}
+ 	catch (sql::SQLException& e) {
+-	TIANCHAT_LOG_ERROR("MySQL SQLException: " << e.what());
++		std::cerr << "SQLException: " << e.what() << std::endl;
+ 		conn->rollback();
+ 		return false;
+ 	}
+@@ -1084,7 +1108,7 @@
+
+ 
+ 	}
+ 	catch (sql::SQLException& e) {
+-	TIANCHAT_LOG_ERROR("GetChatMessageById SQLException: " << e.what());
++		std::cerr << "GetChatMessageById SQLException: " << e.what() << std::endl;
+ 		return nullptr;
+ 	}
+ }
+
+--- ChatServer/MysqlDao.h
+
++++ ChatServer2/MysqlDao.h
+
+@@ -12,7 +12,6 @@
+
+ #include <queue>
+ #include <mutex>
+ #include "message.pb.h"
+-#include "Logger.h"
+ using message::AddFriendMsg;
+ using message::TextChatData;
+ 
+@@ -37,7 +36,7 @@
+
+ 				// 将时间戳转换为秒
+ 				long long timestamp = std::chrono::duration_cast<std::chrono::seconds>(currentTime).count();
+ 				pool_.push(std::make_unique<SqlConnection>(con, timestamp));
+-	TIANCHAT_LOG_DEBUG("mysql connection initialized");
++				std::cout << "mysql connection init success" << std::endl;
+ 			}
+ 
+ 			_check_thread = 	std::thread([this]() {
+@@ -56,7 +55,7 @@
+
+ 		}
+ 		catch (sql::SQLException& e) {
+ 			// 处理异常
+-	TIANCHAT_LOG_ERROR("mysql pool initialization failed, error=" << e.what());
++			std::cout << "mysql pool init failed, error is " << e.what()<< std::endl;
+ 		}
+ 	}
+ 
+@@ -95,7 +94,7 @@
+
+ 					con->_last_oper_time = timestamp;
+ 				}
+ 				catch (sql::SQLException& e) {
+-	TIANCHAT_LOG_ERROR("mysql connection keepalive failed, error=" << e.what());
++					std::cout << "Error keeping connection alive: " << e.what() << std::endl;
+ 					healthy = false;
+ 					_fail_count++;
+ 				}
+@@ -135,12 +134,12 @@
+
+ 				std::lock_guard<std::mutex> guard(mutex_);
+ 				pool_.push(std::move(newCon));
+ 			}
+-	TIANCHAT_LOG_INFO("mysql connection reconnected");
++			std::cout << "mysql connection reconnect success" << std::endl;
+ 			return true;
+ 
+ 		}
+ 		catch (sql::SQLException& e) {
+-	TIANCHAT_LOG_ERROR("mysql reconnect failed, error=" << e.what());
++			std::cout << "Reconnect failed, error is " << e.what() << std::endl;
+ 			return false;
+ 		}
+ 	}
+@@ -171,7 +170,7 @@
+
+ 				//std::cout << "execute timer alive query , cur is " << timestamp << std::endl;
+ 			}
+ 			catch (sql::SQLException& e) {
+-	TIANCHAT_LOG_ERROR("mysql connection keepalive failed, error=" << e.what());
++				std::cout << "Error keeping connection alive: " << e.what() << std::endl;
+ 				// 重新创建连接并替换旧的连接
+ 				sql::mysql::MySQL_Driver* driver = sql::mysql::get_mysql_driver_instance();
+ 				auto* newcon = driver->connect(url_, user_, pass_);
+
+
+
+--- ChatServer/RedisMgr.cpp
+
++++ ChatServer2/RedisMgr.cpp
+
+@@ -1,5 +1,4 @@
+
+ #include "RedisMgr.h"
+-#include "Logger.h"
+ #include "const.h"
+ #include "ConfigMgr.h"
+ #include "DistLock.h"
+@@ -25,14 +24,14 @@
+
+ 	}
+ 	 auto reply = (redisReply*)redisCommand(connect, "GET %s", key.c_str());
+ 	 if (reply == NULL) {
+-	TIANCHAT_LOG_ERROR("Redis command failed, operation=" << __FUNCTION__);
++		 std::cout << "[ GET  " << key << " ] failed" << std::endl;
+ 		// freeReplyObject(reply);
+ 		 _con_pool->returnConnection(connect);
+ 		  return false;
+ 	}
+ 
+ 	 if (reply->type != REDIS_REPLY_STRING) {
+-	TIANCHAT_LOG_ERROR("Redis command failed, operation=" << __FUNCTION__);
++		 std::cout << "[ GET  " << key << " ] failed" << std::endl;
+ 		 freeReplyObject(reply);
+ 		 _con_pool->returnConnection(connect);
+ 		 return false;
+@@ -41,7 +40,7 @@
+
+ 	 value = reply->str;
+ 	 freeReplyObject(reply);
+ 
+-
++	 std::cout << "Succeed to execute command [ GET " << key << "  ]" << std::endl;
+ 	 _con_pool->returnConnection(connect);
+ 	 return true;
+ }
+@@ -57,7 +56,7 @@
+
+ 	//如果返回NULL则说明执行失败
+ 	if (NULL == reply)
+ 	{
+-	TIANCHAT_LOG_ERROR("Redis command failed, operation=" << __FUNCTION__);
++		std::cout << "Execut command [ SET " << key << "  "<< value << " ] failure ! " << std::endl;
+ 		//freeReplyObject(reply);
+ 		_con_pool->returnConnection(connect);
+ 		return false;
+@@ -66,7 +65,7 @@
+
+ 	//如果执行失败则释放连接
+ 	if (!(reply->type == REDIS_REPLY_STATUS && (strcmp(reply->str, "OK") == 0 || strcmp(reply->str, "ok") == 0)))
+ 	{
+-	TIANCHAT_LOG_ERROR("Redis command failed, operation=" << __FUNCTION__);
++		std::cout << "Execut command [ SET " << key << "  " << value << " ] failure ! " << std::endl;
+ 		freeReplyObject(reply);
+ 		_con_pool->returnConnection(connect);
+ 		return false;
+@@ -74,7 +73,7 @@
+
+ 
+ 	//执行成功 释放redisCommand执行后返回的redisReply所占用的内存
+ 	freeReplyObject(reply);
+-
++	std::cout << "Execut command [ SET " << key << "  " << value << " ] success ! " << std::endl;
+ 	_con_pool->returnConnection(connect);
+ 	return true;
+ }
+@@ -88,20 +87,20 @@
+
+ 	auto reply = (redisReply*)redisCommand(connect, "LPUSH %s %s", key.c_str(), value.c_str());
+ 	if (NULL == reply)
+ 	{
+-	TIANCHAT_LOG_ERROR("Redis command failed, operation=" << __FUNCTION__);
++		std::cout << "Execut command [ LPUSH " << key << "  " << value << " ] failure ! " << std::endl;
+ 		freeReplyObject(reply);
+ 		_con_pool->returnConnection(connect);
+ 		return false;
+ 	}
+ 
+ 	if (reply->type != REDIS_REPLY_INTEGER || reply->integer <= 0) {
+-	TIANCHAT_LOG_ERROR("Redis command failed, operation=" << __FUNCTION__);
+-		freeReplyObject(reply);
+-		_con_pool->returnConnection(connect);
+-		return false;
+-	}
+-
+-
++		std::cout << "Execut command [ LPUSH " << key << "  " << value << " ] failure ! " << std::endl;
++		freeReplyObject(reply);
++		_con_pool->returnConnection(connect);
++		return false;
++	}
++
++	std::cout << "Execut command [ LPUSH " << key << "  " << value << " ] success ! " << std::endl;
+ 	freeReplyObject(reply);
+ 	_con_pool->returnConnection(connect);
+ 	return true;
+@@ -114,20 +113,20 @@
+
+ 	}
+ 	auto reply = (redisReply*)redisCommand(connect, "LPOP %s ", key.c_str());
+ 	if (reply == nullptr ) {
+-	TIANCHAT_LOG_ERROR("Redis command failed, operation=" << __FUNCTION__);
++		std::cout << "Execut command [ LPOP " << key<<  " ] failure ! " << std::endl;
+ 		_con_pool->returnConnection(connect);
+ 		return false;
+ 	}
+ 
+ 	if (reply->type == REDIS_REPLY_NIL) {
+-	TIANCHAT_LOG_ERROR("Redis command failed, operation=" << __FUNCTION__);
++		std::cout << "Execut command [ LPOP " << key << " ] failure ! " << std::endl;
+ 		freeReplyObject(reply);
+ 		_con_pool->returnConnection(connect);
+ 		return false;
+ 	}
+ 
+ 	value = reply->str;
+-
++	std::cout << "Execut command [ LPOP " << key <<  " ] success ! " << std::endl;
+ 	freeReplyObject(reply);
+ 	_con_pool->returnConnection(connect);
+ 	return true;
+@@ -141,20 +140,20 @@
+
+ 	auto reply = (redisReply*)redisCommand(connect, "RPUSH %s %s", key.c_str(), value.c_str());
+ 	if (NULL == reply)
+ 	{
+-	TIANCHAT_LOG_ERROR("Redis command failed, operation=" << __FUNCTION__);
++		std::cout << "Execut command [ RPUSH " << key << "  " << value << " ] failure ! " << std::endl;
+ 		freeReplyObject(reply);
+ 		_con_pool->returnConnection(connect);
+ 		return false;
+ 	}
+ 
+ 	if (reply->type != REDIS_REPLY_INTEGER || reply->integer <= 0) {
+-	TIANCHAT_LOG_ERROR("Redis command failed, operation=" << __FUNCTION__);
+-		freeReplyObject(reply);
+-		_con_pool->returnConnection(connect);
+-		return false;
+-	}
+-
+-
++		std::cout << "Execut command [ RPUSH " << key << "  " << value << " ] failure ! " << std::endl;
++		freeReplyObject(reply);
++		_con_pool->returnConnection(connect);
++		return false;
++	}
++
++	std::cout << "Execut command [ RPUSH " << key << "  " << value << " ] success ! " << std::endl;
+ 	freeReplyObject(reply);
+ 	_con_pool->returnConnection(connect);
+ 	return true;
+@@ -166,19 +165,19 @@
+
+ 	}
+ 	auto reply = (redisReply*)redisCommand(connect, "RPOP %s ", key.c_str());
+ 	if (reply == nullptr ) {
+-	TIANCHAT_LOG_ERROR("Redis command failed, operation=" << __FUNCTION__);
++		std::cout << "Execut command [ RPOP " << key << " ] failure ! " << std::endl;
+ 		_con_pool->returnConnection(connect);
+ 		return false;
+ 	}
+ 
+ 	if (reply->type == REDIS_REPLY_NIL) {
+-	TIANCHAT_LOG_ERROR("Redis command failed, operation=" << __FUNCTION__);
++		std::cout << "Execut command [ RPOP " << key << " ] failure ! " << std::endl;
+ 		freeReplyObject(reply);
+ 		_con_pool->returnConnection(connect);
+ 		return false;
+ 	}
+ 	value = reply->str;
+-
++	std::cout << "Execut command [ RPOP " << key << " ] success ! " << std::endl;
+ 	freeReplyObject(reply);
+ 	_con_pool->returnConnection(connect);
+ 	return true;
+@@ -191,19 +190,19 @@
+
+ 	}
+ 	auto reply = (redisReply*)redisCommand(connect, "HSET %s %s %s", key.c_str(), hkey.c_str(), value.c_str());
+ 	if (reply == nullptr ) {
+-	TIANCHAT_LOG_ERROR("Redis command failed, operation=" << __FUNCTION__);
++		std::cout << "Execut command [ HSet " << key << "  " << hkey <<"  " << value << " ] failure ! " << std::endl;
+ 		_con_pool->returnConnection(connect);
+ 		return false;
+ 	}
+ 
+ 	if (reply->type != REDIS_REPLY_INTEGER) {
+-	TIANCHAT_LOG_ERROR("Redis command failed, operation=" << __FUNCTION__);
+-		freeReplyObject(reply);
+-		_con_pool->returnConnection(connect);
+-		return false;
+-	}
+-
+-
++		std::cout << "Execut command [ HSet " << key << "  " << hkey << "  " << value << " ] failure ! " << std::endl;
++		freeReplyObject(reply);
++		_con_pool->returnConnection(connect);
++		return false;
++	}
++
++	std::cout << "Execut command [ HSet " << key << "  " << hkey << "  " << value << " ] success ! " << std::endl;
+ 	freeReplyObject(reply);
+ 	_con_pool->returnConnection(connect);
+ 	return true;
+@@ -228,18 +227,18 @@
+
+ 
+ 	auto reply = (redisReply*)redisCommandArgv(connect, 4, argv, argvlen);
+ 	if (reply == nullptr ) {
+-	TIANCHAT_LOG_ERROR("Redis command failed, operation=" << __FUNCTION__);
++		std::cout << "Execut command [ HSet " << key << "  " << hkey << "  " << hvalue << " ] failure ! " << std::endl;
+ 		_con_pool->returnConnection(connect);
+ 		return false;
+ 	}
+ 
+ 	if (reply->type != REDIS_REPLY_INTEGER) {
+-	TIANCHAT_LOG_ERROR("Redis command failed, operation=" << __FUNCTION__);
+-		freeReplyObject(reply);
+-		_con_pool->returnConnection(connect);
+-		return false;
+-	}
+-
++		std::cout << "Execut command [ HSet " << key << "  " << hkey << "  " << hvalue << " ] failure ! " << std::endl;
++		freeReplyObject(reply);
++		_con_pool->returnConnection(connect);
++		return false;
++	}
++	std::cout << "Execut command [ HSet " << key << "  " << hkey << "  " << hvalue << " ] success ! " << std::endl;
+ 	freeReplyObject(reply);
+ 	_con_pool->returnConnection(connect);
+ 	return true;
+@@ -262,14 +261,14 @@
+
+ 	
+ 	auto reply = (redisReply*)redisCommandArgv(connect, 3, argv, argvlen);
+ 	if (reply == nullptr ) {
+-	TIANCHAT_LOG_ERROR("Redis command failed, operation=" << __FUNCTION__);
++		std::cout << "Execut command [ HGet " << key << " "<< hkey <<"  ] failure ! " << std::endl;
+ 		_con_pool->returnConnection(connect);
+ 		return "";
+ 	}
+ 
+ 	if ( reply->type == REDIS_REPLY_NIL) {
+ 		freeReplyObject(reply);
+-	TIANCHAT_LOG_ERROR("Redis command failed, operation=" << __FUNCTION__);
++		std::cout << "Execut command [ HGet " << key << " " << hkey << "  ] failure ! " << std::endl;
+ 		_con_pool->returnConnection(connect);
+ 		return "";
+ 	}
+@@ -277,7 +276,7 @@
+
+ 	std::string value = reply->str;
+ 	freeReplyObject(reply);
+ 	_con_pool->returnConnection(connect);
+-
++	std::cout << "Execut command [ HGet " << key << " " << hkey << " ] success ! " << std::endl;
+ 	return value;
+ }
+ 
+@@ -294,7 +293,7 @@
+
+ 
+ 	redisReply* reply = (redisReply*)redisCommand(connect, "HDEL %s %s", key.c_str(), field.c_str());
+ 	if (reply == nullptr) {
+-	TIANCHAT_LOG_ERROR("Redis command failed, operation=" << __FUNCTION__);
++		std::cerr << "HDEL command failed" << std::endl;
+ 		return false;
+ 	}
+ 
+@@ -315,19 +314,19 @@
+
+ 	}
+ 	auto reply = (redisReply*)redisCommand(connect, "DEL %s", key.c_str());
+ 	if (reply == nullptr ) {
+-	TIANCHAT_LOG_ERROR("Redis command failed, operation=" << __FUNCTION__);
++		std::cout << "Execut command [ Del " << key <<  " ] failure ! " << std::endl;
+ 		_con_pool->returnConnection(connect);
+ 		return false;
+ 	}
+ 
+ 	if ( reply->type != REDIS_REPLY_INTEGER) {
+-	TIANCHAT_LOG_ERROR("Redis command failed, operation=" << __FUNCTION__);
+-		freeReplyObject(reply);
+-		_con_pool->returnConnection(connect);
+-		return false;
+-	}
+-
+-
++		std::cout << "Execut command [ Del " << key << " ] failure ! " << std::endl;
++		freeReplyObject(reply);
++		_con_pool->returnConnection(connect);
++		return false;
++	}
++
++	std::cout << "Execut command [ Del " << key << " ] success ! " << std::endl;
+ 	 freeReplyObject(reply);
+ 	 _con_pool->returnConnection(connect);
+ 	 return true;
+@@ -342,18 +341,18 @@
+
+ 
+ 	auto reply = (redisReply*)redisCommand(connect, "exists %s", key.c_str());
+ 	if (reply == nullptr ) {
+-	TIANCHAT_LOG_WARNING("Redis key not found, key=" << key);
++		std::cout << "Not Found [ Key " << key << " ]  ! " << std::endl;
+ 		_con_pool->returnConnection(connect);
+ 		return false;
+ 	}
+ 
+ 	if (reply->type != REDIS_REPLY_INTEGER || reply->integer == 0) {
+-	TIANCHAT_LOG_WARNING("Redis key not found, key=" << key);
+-		_con_pool->returnConnection(connect);
+-		freeReplyObject(reply);
+-		return false;
+-	}
+-
++		std::cout << "Not Found [ Key " << key << " ]  ! " << std::endl;
++		_con_pool->returnConnection(connect);
++		freeReplyObject(reply);
++		return false;
++	}
++	std::cout << " Found [ Key " << key << " ] exists ! " << std::endl;
+ 	freeReplyObject(reply);
+ 	_con_pool->returnConnection(connect);
+ 	return true;
+
+--- ChatServer/RedisMgr.h
+
++++ ChatServer2/RedisMgr.h
+
+@@ -5,7 +5,6 @@
+
+ #include <atomic>
+ #include <mutex>
+ #include "Singleton.h"
+-#include "Logger.h"
+ #include <cstring>
+ class RedisConPool {
+ public:
+@@ -22,7 +21,7 @@
+
+ 
+ 			auto reply = (redisReply*)redisCommand(context, "AUTH %s", pwd);
+ 			if (reply->type == REDIS_REPLY_ERROR) {
+-	TIANCHAT_LOG_ERROR("Redis authentication failed");
++				std::cout << "认证失败" << std::endl;
+ 				//执行成功 释放redisCommand执行后返回的redisReply所占用的内存
+ 				freeReplyObject(reply);
+ 				continue;
+@@ -30,7 +29,7 @@
+
+ 
+ 			//执行成功 释放redisCommand执行后返回的redisReply所占用的内存
+ 			freeReplyObject(reply);
+-
++			std::cout << "认证成功" << std::endl;
+ 			connections_.push(context);
+ 		}
+ 
+@@ -121,7 +120,7 @@
+
+ 
+ 		auto reply = (redisReply*)redisCommand(context, "AUTH %s", pwd_);
+ 		if (reply->type == REDIS_REPLY_ERROR) {
+-	TIANCHAT_LOG_ERROR("Redis authentication failed");
++			std::cout << "认证失败" << std::endl;
+ 			//执行成功 释放redisCommand执行后返回的redisReply所占用的内存
+ 			freeReplyObject(reply);
+ 			redisFree(context);
+@@ -130,7 +129,7 @@
+
+ 
+ 		//执行成功 释放redisCommand执行后返回的redisReply所占用的内存
+ 		freeReplyObject(reply);
+-
++		std::cout << "认证成功" << std::endl;
+ 		returnConnection(context);
+ 		return true;
+ 	}
+@@ -158,7 +157,7 @@
+
+ 					reply = (redisReply*)redisCommand(context, "PING");
+ 					// 2. 先看底层 I/O／协议层有没有错
+ 					if (context->err) {
+-	TIANCHAT_LOG_ERROR("Redis connection error=" << context->err);
++						std::cout << "Connection error: " << context->err << std::endl;
+ 						if (reply) {
+ 							freeReplyObject(reply);
+ 						}
+@@ -169,7 +168,7 @@
+
+ 
+ 					// 3. 再看 Redis 自身返回的是不是 ERROR
+ 					if (!reply || reply->type == REDIS_REPLY_ERROR) {
+-	TIANCHAT_LOG_ERROR("Redis ping failed: empty or error reply");
++						std::cout << "reply is null, redis ping failed: " << std::endl;
+ 						if (reply) {
+ 							freeReplyObject(reply);
+ 						}
+@@ -178,7 +177,7 @@
+
+ 						continue;
+ 					}
+ 					// 4. 如果都没问题，则还回去
+-
++					//std::cout << "connection alive" << std::endl;
+ 					freeReplyObject(reply);
+ 					returnConnection(context);
+ 				}
+@@ -219,7 +218,7 @@
+
+ 			try {
+ 				auto reply = (redisReply*)redisCommand(context, "PING");
+ 				if (!reply) {
+-	TIANCHAT_LOG_ERROR("Redis ping failed: empty or error reply");
++					std::cout << "reply is null, redis ping failed: " << std::endl;
+ 					connections_.push(context);
+ 					continue;
+ 				}
+@@ -227,7 +226,7 @@
+
+ 				connections_.push(context);
+ 			}
+ 			catch(std::exception& exp){
+-	TIANCHAT_LOG_ERROR("Redis keepalive exception, error=" << exp.what());
++				std::cout << "Error keeping connection alive: " << exp.what() << std::endl;
+ 				redisFree(context);
+ 				context = redisConnect(host_, port_);
+ 				if (context == nullptr || context->err != 0) {
+@@ -239,7 +238,7 @@
+
+ 
+ 				auto reply = (redisReply*)redisCommand(context, "AUTH %s", pwd_);
+ 				if (reply->type == REDIS_REPLY_ERROR) {
+-	TIANCHAT_LOG_ERROR("Redis authentication failed");
++					std::cout << "认证失败" << std::endl;
+ 					//执行成功 释放redisCommand执行后返回的redisReply所占用的内存
+ 					freeReplyObject(reply);
+ 					continue;
+@@ -247,7 +246,7 @@
+
+ 
+ 				//执行成功 释放redisCommand执行后返回的redisReply所占用的内存
+ 				freeReplyObject(reply);
+-
++				std::cout << "认证成功" << std::endl;
+ 				connections_.push(context);
+ 			}
+ 		}
+
+--- ChatServer/Singleton.h
+
++++ ChatServer2/Singleton.h
+
+@@ -1,6 +1,7 @@
+
+ #pragma once
+ #include <memory>
+ #include <mutex>
++#include <iostream>
+ using namespace std;
+ template <typename T>
+ class Singleton {
+@@ -19,6 +20,12 @@
+
+ 
+ 		return _instance;
+ 	}
++	void PrintAddress() {
++		std::cout << _instance.get() << endl;
++	}
++	~Singleton() {
++		std::cout << "this is singleton destruct" << std::endl;
++	}
+ };
+ 
+ template <typename T>

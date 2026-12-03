@@ -1,5 +1,4 @@
-ï»¿#include "AsioIOServicePool.h"
-#include <iostream>
+#include "AsioIOServicePool.h"
 using namespace std;
 AsioIOServicePool::AsioIOServicePool(std::size_t size):_ioServices(size),
 _works(size), _nextIOService(0){
@@ -7,7 +6,7 @@ _works(size), _nextIOService(0){
 		_works[i] = std::make_unique<Work>(_ioServices[i].get_executor());
 	}
 
-	//éå†å¤šä¸ªioserviceï¼Œåˆ›å»ºå¤šä¸ªçº¿ç¨‹ï¼Œæ¯ä¸ªçº¿ç¨‹å†…éƒ¨å¯åŠ¨ioservice
+	//±éÀú¶à¸öioservice£¬´´½¨¶à¸öÏß³Ì£¬Ã¿¸öÏß³ÌÄÚ²¿Æô¶¯ioservice
 	for (std::size_t i = 0; i < _ioServices.size(); ++i) {
 		_threads.emplace_back([this, i]() {
 			_ioServices[i].run();
@@ -16,7 +15,6 @@ _works(size), _nextIOService(0){
 }
 
 AsioIOServicePool::~AsioIOServicePool() {
-	std::cout << "AsioIOServicePool destruct" << endl;
 }
 
 boost::asio::io_context& AsioIOServicePool::GetIOService() {
@@ -28,14 +26,14 @@ boost::asio::io_context& AsioIOServicePool::GetIOService() {
 }
 
 void AsioIOServicePool::Stop(){
-	//å› ä¸ºä»…ä»…æ‰§è¡Œwork.resetå¹¶ä¸èƒ½è®©iocontextä»runçš„çŠ¶æ€ä¸­é€€å‡º
-	//å½“iocontextå·²ç»ç»‘å®šäº†è¯»æˆ–å†™çš„ç›‘å¬äº‹ä»¶åï¼Œè¿˜éœ€è¦æ‰‹åŠ¨stopè¯¥æœåŠ¡ã€‚
+	//ÒòÎª½ö½öÖ´ĞĞwork.reset²¢²»ÄÜÈÃiocontext´ÓrunµÄ×´Ì¬ÖĞÍË³ö
+	//µ±iocontextÒÑ¾­°ó¶¨ÁË¶Á»òĞ´µÄ¼àÌıÊÂ¼şºó£¬»¹ĞèÒªÊÖ¶¯stop¸Ã·şÎñ¡£
 	for (auto& ioc : _ioServices) {
 		ioc.stop();
 	}
 
 	for (auto& work : _works) {
-		//æŠŠæœåŠ¡å…ˆåœæ­¢
+		//°Ñ·şÎñÏÈÍ£Ö¹
 		work.reset();
 	}
 

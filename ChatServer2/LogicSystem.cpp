@@ -9,6 +9,7 @@
 #include <string>
 #include "CServer.h"
 #include "utils.h"
+#include "Logger.h"
 #include <vector>
 
 using namespace std;
@@ -33,9 +34,12 @@ LogicSystem::LogicSystem():_b_stop(false), _p_server(nullptr){
 }
 
 LogicSystem::~LogicSystem(){
-	_b_stop = true;
-	_consume.notify_one();
-	_worker_thread.join();
+    {
+        std::lock_guard<std::mutex> lock(_mutex);
+        _b_stop = true;
+    }
+    _consume.notify_all();
+    _worker_thread.join();
 }
 
 void LogicSystem::PostMsgToQue(shared_ptr < LogicNode> msg) {
@@ -55,43 +59,33 @@ void LogicSystem::SetServer(std::shared_ptr<CServer> pserver) {
 
 
 void LogicSystem::DealMsg() {
-	for (;;) {
-		std::unique_lock<std::mutex> unique_lk(_mutex);
-		//判断队列为空则用条件变量阻塞等待，并释放锁
-		while (_msg_que.empty() && !_b_stop) {
-			_consume.wait(unique_lk);
-		}
+    for (;;) {
+        std::shared_ptr<LogicNode> msg_node;
+        {
+            std::unique_lock<std::mutex> lock(_mutex);
+            _consume.wait(lock, [this] {
+                return _b_stop || !_msg_que.empty();
+            });
 
-		//判断是否为关闭状态，把所有逻辑执行完后则退出循环
-		if (_b_stop ) {
-			while (!_msg_que.empty()) {
-				auto msg_node = _msg_que.front();
-				cout << "recv_msg id  is " << msg_node->_recvnode->_msg_id << endl;
-				auto call_back_iter = _fun_callbacks.find(msg_node->_recvnode->_msg_id);
-				if (call_back_iter == _fun_callbacks.end()) {
-					_msg_que.pop();
-					continue;
-				}
-				call_back_iter->second(msg_node->_session, msg_node->_recvnode->_msg_id,
-					std::string(msg_node->_recvnode->_data, msg_node->_recvnode->_cur_len));
-				_msg_que.pop();
-			}
-			break;
-		}
+            // On shutdown, finish accepted messages before leaving the worker.
+            if (_msg_que.empty()) {
+                break;
+            }
+            msg_node = _msg_que.front();
+            _msg_que.pop();
+        } // Release the queue lock before logging and executing business code.
 
-		//如果没有停服，且说明队列中有数据
-		auto msg_node = _msg_que.front();
-		cout << "recv_msg id  is " << msg_node->_recvnode->_msg_id << endl;
-		auto call_back_iter = _fun_callbacks.find(msg_node->_recvnode->_msg_id);
-		if (call_back_iter == _fun_callbacks.end()) {
-			_msg_que.pop();
-			std::cout << "msg id [" << msg_node->_recvnode->_msg_id << "] handler not found" << std::endl;
-			continue;
-		}
-		call_back_iter->second(msg_node->_session, msg_node->_recvnode->_msg_id, 
-			std::string(msg_node->_recvnode->_data, msg_node->_recvnode->_cur_len));
-		_msg_que.pop();
-	}
+        const auto msg_id = msg_node->_recvnode->_msg_id;
+        TIANCHAT_LOG_DEBUG("processing message id=" << msg_id);
+        auto it = _fun_callbacks.find(msg_id);
+        if (it == _fun_callbacks.end()) {
+            TIANCHAT_LOG_WARNING("message handler not found, id=" << msg_id);
+            continue;
+        }
+        it->second(msg_node->_session, msg_id,
+            std::string(msg_node->_recvnode->_data,
+                msg_node->_recvnode->_cur_len));
+    }
 }
 
 void LogicSystem::RegisterCallBacks() {
@@ -136,8 +130,7 @@ void LogicSystem::LoginHandler(shared_ptr<CSession> session, const short &msg_id
 	reader.parse(msg_data, root);
 	auto uid = root["uid"].asInt();
 	auto token = root["token"].asString();
-	std::cout << "user login uid is  " << uid << " user token  is "
-		<< token << endl;
+	TIANCHAT_LOG_INFO("user login request, uid=" << uid);
 
 	Json::Value  rtvalue;
 	Defer defer([this, &rtvalue, session]() {
@@ -276,7 +269,7 @@ void LogicSystem::SearchInfo(std::shared_ptr<CSession> session, const short& msg
 	Json::Value root;
 	reader.parse(msg_data, root);
 	auto uid_str = root["uid"].asString();
-	std::cout << "user SearchInfo uid is  " << uid_str << endl;
+	TIANCHAT_LOG_DEBUG("user search request, key=" << uid_str);
 
 	Json::Value  rtvalue;
 
@@ -304,8 +297,7 @@ void LogicSystem::AddFriendApply(std::shared_ptr<CSession> session, const short&
 	auto desc = root["applyname"].asString();
 	auto bakname = root["bakname"].asString();
 	auto touid = root["touid"].asInt();
-	std::cout << "user login uid is  " << uid << " applydesc  is "
-		<< desc << " bakname is " << bakname << " touid is " << touid << endl;
+	TIANCHAT_LOG_INFO("friend apply request, uid=" << uid << ", touid=" << touid);
 
 	Json::Value  rtvalue;
 	rtvalue["error"] = ErrorCodes::Success;
@@ -383,7 +375,7 @@ void LogicSystem::AuthFriendApply(std::shared_ptr<CSession> session, const short
 	auto uid = root["fromuid"].asInt();
 	auto touid = root["touid"].asInt();
 	auto back_name = root["back"].asString();
-	std::cout << "from " << uid << " auth friend to " << touid << std::endl;
+	TIANCHAT_LOG_INFO("friend authentication request, uid=" << uid << ", touid=" << touid);
 
 	Json::Value  rtvalue;
 	rtvalue["error"] = ErrorCodes::Success;
@@ -516,8 +508,8 @@ void LogicSystem::DealChatTextMsg(std::shared_ptr<CSession> session, const short
 	for (const auto& txt_obj : arrays) {
 		auto content = txt_obj["content"].asString();
 		auto unique_id = txt_obj["unique_id"].asString();
-		std::cout << "content is " << content << std::endl;
-		std::cout << "unique_id is " << unique_id << std::endl;
+	TIANCHAT_LOG_DEBUG("text message content length=" << content.size());
+	TIANCHAT_LOG_DEBUG("text message unique id=" << unique_id);
 		auto chat_msg = std::make_shared<ChatMessage>();
 		chat_msg->chat_time = timestamp;
 		chat_msg->sender_id = uid;
@@ -597,7 +589,7 @@ void LogicSystem::HeartBeatHandler(std::shared_ptr<CSession> session, const shor
 	Json::Value root;
 	reader.parse(msg_data, root);
 	auto uid = root["fromuid"].asInt();
-	std::cout << "receive heart beat msg, uid is " << uid << std::endl;
+	TIANCHAT_LOG_DEBUG("heartbeat received, uid=" << uid);
 	Json::Value  rtvalue;
 	rtvalue["error"] = ErrorCodes::Success;
 	session->Send(rtvalue.toStyledString(), ID_HEART_BEAT_RSP);
@@ -634,8 +626,7 @@ void LogicSystem::GetUserByUid(std::string uid_str, Json::Value& rtvalue)
 		auto desc = root["desc"].asString();
 		auto sex = root["sex"].asInt();
 		auto icon = root["icon"].asString();
-		std::cout << "user  uid is  " << uid << " name  is "
-			<< name << " pwd is " << pwd << " email is " << email <<" icon is " << icon << endl;
+	TIANCHAT_LOG_DEBUG("user info loaded, uid=" << uid);
 
 		rtvalue["uid"] = uid;
 		rtvalue["pwd"] = pwd;
@@ -703,8 +694,7 @@ void LogicSystem::GetUserByName(std::string name, Json::Value& rtvalue)
 		auto desc = root["desc"].asString();
 		auto sex = root["sex"].asInt();
 		auto icon = root["icon"].asString();
-		std::cout << "user  uid is  " << uid << " name  is "
-			<< name << " pwd is " << pwd << " email is " << email << endl;
+	TIANCHAT_LOG_DEBUG("user info loaded, uid=" << uid);
 
 		rtvalue["uid"] = uid;
 		rtvalue["pwd"] = pwd;
@@ -767,8 +757,7 @@ bool LogicSystem::GetBaseInfo(std::string base_key, int uid, std::shared_ptr<Use
 		userinfo->desc = root["desc"].asString();
 		userinfo->sex = root["sex"].asInt();
 		userinfo->icon = root["icon"].asString();
-		std::cout << "user login uid is  " << userinfo->uid << " name  is "
-			<< userinfo->name << " pwd is " << userinfo->pwd << " email is " << userinfo->email << endl;
+	TIANCHAT_LOG_DEBUG("base user info loaded, uid=" << userinfo->uid);
 	}
 	else {
 		//redis中没有则查询mysql
@@ -816,7 +805,7 @@ void LogicSystem::GetUserThreadsHandler(std::shared_ptr<CSession> session,
 	reader.parse(msg_data, root);
 	auto uid = root["uid"].asInt();
 	int last_id = root["thread_id"].asInt();
-	std::cout << "get uid  threads  " << uid << std::endl;
+	TIANCHAT_LOG_DEBUG("load chat threads, uid=" << uid);
 
 	Json::Value  rtvalue;
 	rtvalue["error"] = ErrorCodes::Success;

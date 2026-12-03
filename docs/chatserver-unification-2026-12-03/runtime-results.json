@@ -1,0 +1,67 @@
+{
+  "checks": [
+    {
+      "node": "ChatServer",
+      "started": true,
+      "pid": 197064,
+      "tcp_port": 49987,
+      "rpc_port": 49988
+    },
+    {
+      "node": "ChatServer2",
+      "started": true,
+      "pid": 176784,
+      "tcp_port": 50063,
+      "rpc_port": 50064
+    },
+    {
+      "node": "ChatServer",
+      "case": "missing uid",
+      "response_id": 1006,
+      "error": 1011,
+      "passed": true
+    },
+    {
+      "node": "ChatServer",
+      "case": "wrong token",
+      "response_id": 1006,
+      "error": 1010,
+      "passed": true
+    },
+    {
+      "node": "ChatServer",
+      "rpc_offline_notification": true
+    },
+    {
+      "node": "ChatServer2",
+      "case": "missing uid",
+      "response_id": 1006,
+      "error": 1011,
+      "passed": true
+    },
+    {
+      "node": "ChatServer2",
+      "case": "wrong token",
+      "response_id": 1006,
+      "error": 1010,
+      "passed": true
+    },
+    {
+      "node": "ChatServer2",
+      "rpc_offline_notification": true
+    }
+  ],
+  "shutdown": [
+    {
+      "node": "ChatServer2",
+      "exit": 0
+    },
+    {
+      "node": "ChatServer",
+      "exit": 0
+    }
+  ],
+  "scope": "two real services, isolated Redis, no business MySQL access",
+  "passed": true,
+  "real_configs_unchanged": true
+}

@@ -1,0 +1,104 @@
+[
+  {
+    "name": "AsioIOServicePool.cpp",
+    "lines1": 46,
+    "lines2": 48,
+    "diff_lines": 20
+  },
+  {
+    "name": "ChatGrpcClient.cpp",
+    "lines1": 204,
+    "lines2": 204,
+    "diff_lines": 24
+  },
+  {
+    "name": "ChatServer.cpp",
+    "lines1": 170,
+    "lines2": 157,
+    "diff_lines": 80
+  },
+  {
+    "name": "ChatServer.vcxproj",
+    "lines1": 195,
+    "lines2": 195,
+    "diff_lines": 72
+  },
+  {
+    "name": "ChatServer.vcxproj.filters",
+    "lines1": 147,
+    "lines2": 148,
+    "diff_lines": 62
+  },
+  {
+    "name": "ChatServiceImpl.cpp",
+    "lines1": 265,
+    "lines2": 265,
+    "diff_lines": 24
+  },
+  {
+    "name": "ConfigMgr.cpp",
+    "lines1": 39,
+    "lines2": 50,
+    "diff_lines": 31
+  },
+  {
+    "name": "CServer.cpp",
+    "lines1": 129,
+    "lines2": 133,
+    "diff_lines": 48
+  },
+  {
+    "name": "CSession.cpp",
+    "lines1": 354,
+    "lines2": 357,
+    "diff_lines": 176
+  },
+  {
+    "name": "LogicSystem.cpp",
+    "lines1": 1045,
+    "lines2": 1089,
+    "diff_lines": 243
+  },
+  {
+    "name": "MsgNode.h",
+    "lines1": 45,
+    "lines2": 47,
+    "diff_lines": 22
+  },
+  {
+    "name": "MysqlDao.cpp",
+    "lines1": 1090,
+    "lines2": 1114,
+    "diff_lines": 269
+  },
+  {
+    "name": "MysqlDao.h",
+    "lines1": 270,
+    "lines2": 269,
+    "diff_lines": 69
+  },
+  {
+    "name": "PropertySheet.props",
+    "lines1": 24,
+    "lines2": 24,
+    "diff_lines": 0
+  },
+  {
+    "name": "RedisMgr.cpp",
+    "lines1": 462,
+    "lines2": 461,
+    "diff_lines": 328
+  },
+  {
+    "name": "RedisMgr.h",
+    "lines1": 305,
+    "lines2": 304,
+    "diff_lines": 123
+  },
+  {
+    "name": "Singleton.h",
+    "lines1": 25,
+    "lines2": 32,
+    "diff_lines": 27
+  }
+]

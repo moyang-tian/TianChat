@@ -1,0 +1,11 @@
+cmake_minimum_required(VERSION 3.20)
+project(config_output_regression LANGUAGES CXX)
+get_filename_component(project_root "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
+set(TIANCHAT_BOOST_ROOT "D:/cppsoft/boost_1_91_0" CACHE PATH "Existing Boost installation")
+foreach(node ChatServer ChatServer2)
+    add_executable(${node}_config_probe probe.cpp "${project_root}/${node}/ConfigMgr.cpp")
+    target_compile_features(${node}_config_probe PRIVATE cxx_std_17)
+    target_include_directories(${node}_config_probe PRIVATE "${project_root}/${node}"
+        "${TIANCHAT_BOOST_ROOT}/include/boost-1_91")
+    target_link_directories(${node}_config_probe PRIVATE "${TIANCHAT_BOOST_ROOT}/lib")
+endforeach()

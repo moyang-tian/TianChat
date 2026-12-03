@@ -13,6 +13,7 @@ _acceptor(io_context, tcp::endpoint(tcp::v4(),port)), _timer(_io_context, std::c
 }
 
 CServer::~CServer() {
+	TIANCHAT_LOG_DEBUG("Server stopped, listen port=" << _port);
 }
 
 void CServer::HandleAccept(shared_ptr<CSession> new_session, const boost::system::error_code& error){

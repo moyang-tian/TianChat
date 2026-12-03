@@ -12,6 +12,7 @@
 #include <queue>
 #include <mutex>
 #include "message.pb.h"
+#include "Logger.h"
 using message::AddFriendMsg;
 using message::TextChatData;
 
@@ -36,7 +37,7 @@ public:
 				// 将时间戳转换为秒
 				long long timestamp = std::chrono::duration_cast<std::chrono::seconds>(currentTime).count();
 				pool_.push(std::make_unique<SqlConnection>(con, timestamp));
-				std::cout << "mysql connection init success" << std::endl;
+	TIANCHAT_LOG_DEBUG("mysql connection initialized");
 			}
 
 			_check_thread = 	std::thread([this]() {
@@ -55,7 +56,7 @@ public:
 		}
 		catch (sql::SQLException& e) {
 			// 处理异常
-			std::cout << "mysql pool init failed, error is " << e.what()<< std::endl;
+	TIANCHAT_LOG_ERROR("mysql pool initialization failed, error=" << e.what());
 		}
 	}
 
@@ -94,7 +95,7 @@ public:
 					con->_last_oper_time = timestamp;
 				}
 				catch (sql::SQLException& e) {
-					std::cout << "Error keeping connection alive: " << e.what() << std::endl;
+	TIANCHAT_LOG_ERROR("mysql connection keepalive failed, error=" << e.what());
 					healthy = false;
 					_fail_count++;
 				}
@@ -134,12 +135,12 @@ public:
 				std::lock_guard<std::mutex> guard(mutex_);
 				pool_.push(std::move(newCon));
 			}
-			std::cout << "mysql connection reconnect success" << std::endl;
+	TIANCHAT_LOG_INFO("mysql connection reconnected");
 			return true;
 
 		}
 		catch (sql::SQLException& e) {
-			std::cout << "Reconnect failed, error is " << e.what() << std::endl;
+	TIANCHAT_LOG_ERROR("mysql reconnect failed, error=" << e.what());
 			return false;
 		}
 	}
@@ -170,7 +171,7 @@ public:
 				//std::cout << "execute timer alive query , cur is " << timestamp << std::endl;
 			}
 			catch (sql::SQLException& e) {
-				std::cout << "Error keeping connection alive: " << e.what() << std::endl;
+	TIANCHAT_LOG_ERROR("mysql connection keepalive failed, error=" << e.what());
 				// 重新创建连接并替换旧的连接
 				sql::mysql::MySQL_Driver* driver = sql::mysql::get_mysql_driver_instance();
 				auto* newcon = driver->connect(url_, user_, pass_);

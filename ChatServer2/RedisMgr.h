@@ -5,6 +5,7 @@
 #include <atomic>
 #include <mutex>
 #include "Singleton.h"
+#include "Logger.h"
 #include <cstring>
 class RedisConPool {
 public:
@@ -21,7 +22,7 @@ public:
 
 			auto reply = (redisReply*)redisCommand(context, "AUTH %s", pwd);
 			if (reply->type == REDIS_REPLY_ERROR) {
-				std::cout << "认证失败" << std::endl;
+	TIANCHAT_LOG_ERROR("Redis authentication failed");
 				//执行成功 释放redisCommand执行后返回的redisReply所占用的内存
 				freeReplyObject(reply);
 				continue;
@@ -29,7 +30,7 @@ public:
 
 			//执行成功 释放redisCommand执行后返回的redisReply所占用的内存
 			freeReplyObject(reply);
-			std::cout << "认证成功" << std::endl;
+
 			connections_.push(context);
 		}
 
@@ -120,7 +121,7 @@ private:
 
 		auto reply = (redisReply*)redisCommand(context, "AUTH %s", pwd_);
 		if (reply->type == REDIS_REPLY_ERROR) {
-			std::cout << "认证失败" << std::endl;
+	TIANCHAT_LOG_ERROR("Redis authentication failed");
 			//执行成功 释放redisCommand执行后返回的redisReply所占用的内存
 			freeReplyObject(reply);
 			redisFree(context);
@@ -129,7 +130,7 @@ private:
 
 		//执行成功 释放redisCommand执行后返回的redisReply所占用的内存
 		freeReplyObject(reply);
-		std::cout << "认证成功" << std::endl;
+
 		returnConnection(context);
 		return true;
 	}
@@ -157,7 +158,7 @@ private:
 					reply = (redisReply*)redisCommand(context, "PING");
 					// 2. 先看底层 I/O／协议层有没有错
 					if (context->err) {
-						std::cout << "Connection error: " << context->err << std::endl;
+	TIANCHAT_LOG_ERROR("Redis connection error=" << context->err);
 						if (reply) {
 							freeReplyObject(reply);
 						}
@@ -168,7 +169,7 @@ private:
 
 					// 3. 再看 Redis 自身返回的是不是 ERROR
 					if (!reply || reply->type == REDIS_REPLY_ERROR) {
-						std::cout << "reply is null, redis ping failed: " << std::endl;
+	TIANCHAT_LOG_ERROR("Redis ping failed: empty or error reply");
 						if (reply) {
 							freeReplyObject(reply);
 						}
@@ -177,7 +178,7 @@ private:
 						continue;
 					}
 					// 4. 如果都没问题，则还回去
-					//std::cout << "connection alive" << std::endl;
+
 					freeReplyObject(reply);
 					returnConnection(context);
 				}
@@ -218,7 +219,7 @@ private:
 			try {
 				auto reply = (redisReply*)redisCommand(context, "PING");
 				if (!reply) {
-					std::cout << "reply is null, redis ping failed: " << std::endl;
+	TIANCHAT_LOG_ERROR("Redis ping failed: empty or error reply");
 					connections_.push(context);
 					continue;
 				}
@@ -226,7 +227,7 @@ private:
 				connections_.push(context);
 			}
 			catch(std::exception& exp){
-				std::cout << "Error keeping connection alive: " << exp.what() << std::endl;
+	TIANCHAT_LOG_ERROR("Redis keepalive exception, error=" << exp.what());
 				redisFree(context);
 				context = redisConnect(host_, port_);
 				if (context == nullptr || context->err != 0) {
@@ -238,7 +239,7 @@ private:
 
 				auto reply = (redisReply*)redisCommand(context, "AUTH %s", pwd_);
 				if (reply->type == REDIS_REPLY_ERROR) {
-					std::cout << "认证失败" << std::endl;
+	TIANCHAT_LOG_ERROR("Redis authentication failed");
 					//执行成功 释放redisCommand执行后返回的redisReply所占用的内存
 					freeReplyObject(reply);
 					continue;
@@ -246,7 +247,7 @@ private:
 
 				//执行成功 释放redisCommand执行后返回的redisReply所占用的内存
 				freeReplyObject(reply);
-				std::cout << "认证成功" << std::endl;
+
 				connections_.push(context);
 			}
 		}

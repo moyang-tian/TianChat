@@ -16,8 +16,10 @@
       <AdditionalIncludeDirectories>D:\cppsoft\mysql_connector\include;D:\git_clone_source\grpc\include;D:\git_clone_source\grpc\third_party\protobuf\src;D:\git_clone_source\grpc\third_party\abseil-cpp;D:\git_clone_source\grpc\third_party\address_sorting\include;D:\git_clone_source\grpc\third_party\re2;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <PostBuildEvent>
-      <Command>xcopy  $(ProjectDir)config.ini    $(SolutionDir)$(Platform)\$(Configuration)\   /y
-xcopy  $(ProjectDir)*.dll    $(SolutionDir)$(Platform)\$(Configuration)\   /y</Command>
+      <Command>copy /Y &quot;$(ProjectDir)config.ini&quot; &quot;$(OutDir)config.ini&quot;
+if exist &quot;$(ProjectDir)*.dll&quot; xcopy /Y &quot;$(ProjectDir)*.dll&quot; &quot;$(OutDir)&quot;
+xcopy /Y &quot;D:\cppsoft\mysql_connector\lib64\debug\*.dll&quot; &quot;$(OutDir)&quot;
+xcopy /Y &quot;D:\cppsoft\mysql_connector\lib64\*.dll&quot; &quot;$(OutDir)&quot;</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup />

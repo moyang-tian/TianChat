@@ -1,5 +1,6 @@
 #include "MysqlDao.h"
 #include "ConfigMgr.h"
+#include "Logger.h"
 
 MysqlDao::MysqlDao()
 {
@@ -40,7 +41,7 @@ int MysqlDao::RegUser(const std::string& name, const std::string& email, const s
 		std::unique_ptr<sql::ResultSet> res(stmtResult->executeQuery("SELECT @result AS result"));
 		if (res->next()) {
 			int result = res->getInt("result");
-			std::cout << "Result: " << result << std::endl;
+
 			pool_->returnConnection(std::move(con));
 			return result;
 		}
@@ -49,9 +50,7 @@ int MysqlDao::RegUser(const std::string& name, const std::string& email, const s
 	}
 	catch (sql::SQLException& e) {
 		pool_->returnConnection(std::move(con));
-		std::cerr << "SQLException: " << e.what();
-		std::cerr << " (MySQL error code: " << e.getErrorCode();
-		std::cerr << ", SQLState: " << e.getSQLState() << " )" << std::endl;
+	TIANCHAT_LOG_ERROR("MySQL SQLException: " << e.what() << ", error_code=" << e.getErrorCode() << ", sql_state=" << e.getSQLState());
 		return -1;
 	}
 }
@@ -74,7 +73,7 @@ bool MysqlDao::CheckEmail(const std::string& name, const std::string& email) {
 
 		// ?????????
 		while (res->next()) {
-			std::cout << "Check Email: " << res->getString("email") << std::endl;
+
 			if (email != res->getString("email")) {
 				pool_->returnConnection(std::move(con));
 				return false;
@@ -86,9 +85,7 @@ bool MysqlDao::CheckEmail(const std::string& name, const std::string& email) {
 	}
 	catch (sql::SQLException& e) {
 		pool_->returnConnection(std::move(con));
-		std::cerr << "SQLException: " << e.what();
-		std::cerr << " (MySQL error code: " << e.getErrorCode();
-		std::cerr << ", SQLState: " << e.getSQLState() << " )" << std::endl;
+	TIANCHAT_LOG_ERROR("MySQL SQLException: " << e.what() << ", error_code=" << e.getErrorCode() << ", sql_state=" << e.getSQLState());
 		return false;
 	}
 }
@@ -110,15 +107,13 @@ bool MysqlDao::UpdatePwd(const std::string& name, const std::string& newpwd) {
 		// ???????
 		int updateCount = pstmt->executeUpdate();
 
-		std::cout << "Updated rows: " << updateCount << std::endl;
+
 		pool_->returnConnection(std::move(con));
 		return true;
 	}
 	catch (sql::SQLException& e) {
 		pool_->returnConnection(std::move(con));
-		std::cerr << "SQLException: " << e.what();
-		std::cerr << " (MySQL error code: " << e.getErrorCode();
-		std::cerr << ", SQLState: " << e.getSQLState() << " )" << std::endl;
+	TIANCHAT_LOG_ERROR("MySQL SQLException: " << e.what() << ", error_code=" << e.getErrorCode() << ", sql_state=" << e.getSQLState());
 		return false;
 	}
 }
@@ -145,7 +140,7 @@ bool MysqlDao::CheckPwd(const std::string& name, const std::string& pwd, UserInf
 		while (res->next()) {
 			origin_pwd = res->getString("pwd");
 			// ??????????????
-			std::cout << "Password: " << origin_pwd << std::endl;
+
 			break;
 		}
 
@@ -159,9 +154,7 @@ bool MysqlDao::CheckPwd(const std::string& name, const std::string& pwd, UserInf
 		return true;
 	}
 	catch (sql::SQLException& e) {
-		std::cerr << "SQLException: " << e.what();
-		std::cerr << " (MySQL error code: " << e.getErrorCode();
-		std::cerr << ", SQLState: " << e.getSQLState() << " )" << std::endl;
+	TIANCHAT_LOG_ERROR("MySQL SQLException: " << e.what() << ", error_code=" << e.getErrorCode() << ", sql_state=" << e.getSQLState());
 		return false;
 	}
 }
@@ -198,9 +191,7 @@ bool MysqlDao::AddFriendApply(const int& from, const int& to,
 		return true;
 	}
 	catch (sql::SQLException& e) {
-		std::cerr << "SQLException: " << e.what();
-		std::cerr << " (MySQL error code: " << e.getErrorCode();
-		std::cerr << ", SQLState: " << e.getSQLState() << " )" << std::endl;
+	TIANCHAT_LOG_ERROR("MySQL SQLException: " << e.what() << ", error_code=" << e.getErrorCode() << ", sql_state=" << e.getSQLState());
 		return false;
 	}
 
@@ -233,9 +224,7 @@ bool MysqlDao::AuthFriendApply(const int& from, const int& to) {
 		return true;
 	}
 	catch (sql::SQLException& e) {
-		std::cerr << "SQLException: " << e.what();
-		std::cerr << " (MySQL error code: " << e.getErrorCode();
-		std::cerr << ", SQLState: " << e.getSQLState() << " )" << std::endl;
+	TIANCHAT_LOG_ERROR("MySQL SQLException: " << e.what() << ", error_code=" << e.getErrorCode() << ", sql_state=" << e.getSQLState());
 		return false;
 	}
 
@@ -428,7 +417,7 @@ bool MysqlDao::AddFriend(const int& from, const int& to, std::string back_name,
 				tx_data->set_thread_id(threadId);
 				tx_data->set_unique_id("");
 				tx_data->set_status(2);
-				std::cout << "addfriend insert message success" << std::endl;
+
 				chat_datas.push_back(tx_data);
 			}
 			else {
@@ -479,7 +468,7 @@ bool MysqlDao::AddFriend(const int& from, const int& to, std::string back_name,
 
 		// ??????
 		con->_con->commit();
-		std::cout << "addfriend insert friends success" << std::endl;
+
 
 		return true;
 	}
@@ -488,13 +477,11 @@ bool MysqlDao::AddFriend(const int& from, const int& to, std::string back_name,
 		if (con) {
 			con->_con->rollback();
 		}
-		std::cerr << "SQLException: " << e.what();
-		std::cerr << " (MySQL error code: " << e.getErrorCode();
-		std::cerr << ", SQLState: " << e.getSQLState() << " )" << std::endl;
+	TIANCHAT_LOG_ERROR("MySQL SQLException: " << e.what() << ", error_code=" << e.getErrorCode() << ", sql_state=" << e.getSQLState());
 
 		// ?????????????1213???????????????
 		if (e.getErrorCode() == 1213) {
-			std::cerr << "Deadlock detected, consider retry" << std::endl;
+	TIANCHAT_LOG_WARNING("MySQL deadlock detected; retry may be required");
 		}
 
 		return false;
@@ -540,9 +527,7 @@ std::shared_ptr<UserInfo> MysqlDao::GetUser(int uid)
 		return user_ptr;
 	}
 	catch (sql::SQLException& e) {
-		std::cerr << "SQLException: " << e.what();
-		std::cerr << " (MySQL error code: " << e.getErrorCode();
-		std::cerr << ", SQLState: " << e.getSQLState() << " )" << std::endl;
+	TIANCHAT_LOG_ERROR("MySQL SQLException: " << e.what() << ", error_code=" << e.getErrorCode() << ", sql_state=" << e.getSQLState());
 		return nullptr;
 	}
 }
@@ -582,9 +567,7 @@ std::shared_ptr<UserInfo> MysqlDao::GetUser(std::string name)
 		return user_ptr;
 	}
 	catch (sql::SQLException& e) {
-		std::cerr << "SQLException: " << e.what();
-		std::cerr << " (MySQL error code: " << e.getErrorCode();
-		std::cerr << ", SQLState: " << e.getSQLState() << " )" << std::endl;
+	TIANCHAT_LOG_ERROR("MySQL SQLException: " << e.what() << ", error_code=" << e.getErrorCode() << ", sql_state=" << e.getSQLState());
 		return nullptr;
 	}
 }
@@ -625,9 +608,7 @@ bool MysqlDao::GetApplyList(int touid, std::vector<std::shared_ptr<ApplyInfo>>& 
 		return true;
 	}
 	catch (sql::SQLException& e) {
-		std::cerr << "SQLException: " << e.what();
-		std::cerr << " (MySQL error code: " << e.getErrorCode();
-		std::cerr << ", SQLState: " << e.getSQLState() << " )" << std::endl;
+	TIANCHAT_LOG_ERROR("MySQL SQLException: " << e.what() << ", error_code=" << e.getErrorCode() << ", sql_state=" << e.getSQLState());
 		return false;
 	}
 }
@@ -668,9 +649,7 @@ bool MysqlDao::GetFriendList(int self_id, std::vector<std::shared_ptr<UserInfo> 
 		return true;
 	}
 	catch (sql::SQLException& e) {
-		std::cerr << "SQLException: " << e.what();
-		std::cerr << " (MySQL error code: " << e.getErrorCode();
-		std::cerr << ", SQLState: " << e.getSQLState() << " )" << std::endl;
+	TIANCHAT_LOG_ERROR("MySQL SQLException: " << e.what() << ", error_code=" << e.getErrorCode() << ", sql_state=" << e.getSQLState());
 		return false;
 	}
 
@@ -760,9 +739,7 @@ bool MysqlDao::GetUserThreads(
 		threads = std::move(tmp);
 	}
 	catch (sql::SQLException& e) {
-		std::cerr << "SQLException: " << e.what()
-			<< " (MySQL error code: " << e.getErrorCode()
-			<< ", SQLState: " << e.getSQLState() << ")\n";
+	TIANCHAT_LOG_ERROR("MySQL SQLException: " << e.what() << ", error_code=" << e.getErrorCode() << ", sql_state=" << e.getSQLState());
 		return false;
 	}
 
@@ -861,8 +838,7 @@ bool MysqlDao::CreatePrivateChat(int user1_id, int user2_id, int& thread_id)
 			}
 		}
 
-		std::cerr << "SQLException: " << e.what()
-			<< " (Code: " << e.getErrorCode() << ")" << std::endl;
+	TIANCHAT_LOG_ERROR("MySQL SQLException: " << e.what() << ", error_code=" << e.getErrorCode());
 		return false;
 	}
 	return false;
@@ -934,7 +910,7 @@ std::shared_ptr<PageResult> MysqlDao::LoadChatMsg(int thread_id, int last_messag
 		return page_res;
 	}
 	catch (sql::SQLException& e) {
-		std::cerr << "SQLException: " << e.what() << std::endl;
+	TIANCHAT_LOG_ERROR("MySQL SQLException: " << e.what());
 		conn->rollback();
 		return nullptr;
 	}
@@ -1000,7 +976,7 @@ bool MysqlDao::AddChatMsg(std::vector<std::shared_ptr<ChatMessage>>& chat_datas)
 		return true;
 	}
 	catch (sql::SQLException& e) {
-		std::cerr << "SQLException: " << e.what() << std::endl;
+	TIANCHAT_LOG_ERROR("MySQL SQLException: " << e.what());
 		conn->rollback();
 		return false;
 	}
@@ -1058,7 +1034,7 @@ bool MysqlDao::AddChatMsg(std::shared_ptr<ChatMessage> chat_data) {
 		return true;
 	}
 	catch (sql::SQLException& e) {
-		std::cerr << "SQLException: " << e.what() << std::endl;
+	TIANCHAT_LOG_ERROR("MySQL SQLException: " << e.what());
 		conn->rollback();
 		return false;
 	}
@@ -1108,7 +1084,7 @@ std::shared_ptr<ChatMessage> MysqlDao::GetChatMsg(int message_id)
 
 	}
 	catch (sql::SQLException& e) {
-		std::cerr << "GetChatMessageById SQLException: " << e.what() << std::endl;
+	TIANCHAT_LOG_ERROR("GetChatMessageById SQLException: " << e.what());
 		return nullptr;
 	}
 }

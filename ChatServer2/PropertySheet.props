@@ -12,11 +12,14 @@
       <AdditionalLibraryDirectories>D:\cppsoft\mysql_connector\lib64\debug\vs14;D:\cppsoft\mysql_connector\lib64\vs14;D:\git_clone_source\grpc\visualpro\third_party\cares\cares\lib\Debug;D:\git_clone_source\grpc\visualpro\Debug;D:\git_clone_source\grpc\visualpro\third_party\zlib\Debug;D:\git_clone_source\grpc\visualpro\third_party\abseil-cpp\absl\base\Debug;D:\git_clone_source\grpc\visualpro\third_party\protobuf\Debug;D:\git_clone_source\grpc\visualpro\third_party\abseil-cpp\absl\strings\Debug;D:\git_clone_source\grpc\visualpro\third_party\abseil-cpp\absl\time\Debug;D:\git_clone_source\grpc\visualpro\third_party\abseil-cpp\absl\numeric\Debug;D:\git_clone_source\grpc\visualpro\third_party\boringssl-with-bazel\Debug;D:\git_clone_source\grpc\visualpro\third_party\abseil-cpp\absl\hash\Debug;D:\git_clone_source\grpc\visualpro\third_party\abseil-cpp\absl\container\Debug;D:\git_clone_source\grpc\visualpro\third_party\abseil-cpp\absl\debugging\Debug;D:\git_clone_source\grpc\visualpro\third_party\abseil-cpp\absl\flags\Debug;D:\git_clone_source\grpc\visualpro\third_party\abseil-cpp\absl\random\Debug;D:\git_clone_source\grpc\visualpro\third_party\abseil-cpp\absl\status\Debug;D:\git_clone_source\grpc\visualpro\third_party\abseil-cpp\absl\synchronization\Debug;D:\git_clone_source\grpc\visualpro\third_party\abseil-cpp\absl\types\Debug;D:\git_clone_source\grpc\visualpro\third_party\re2\Debug;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
     </Link>
     <ClCompile>
+      <PreprocessorDefinitions>_SILENCE_CXX17_ITERATOR_BASE_CLASS_DEPRECATION_WARNING;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <AdditionalIncludeDirectories>D:\cppsoft\mysql_connector\include;D:\git_clone_source\grpc\include;D:\git_clone_source\grpc\third_party\protobuf\src;D:\git_clone_source\grpc\third_party\abseil-cpp;D:\git_clone_source\grpc\third_party\address_sorting\include;D:\git_clone_source\grpc\third_party\re2;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <PostBuildEvent>
-      <Command>xcopy  $(ProjectDir)config.ini    $(SolutionDir)$(Platform)\$(Configuration)\   /y
-xcopy  $(ProjectDir)*.dll    $(SolutionDir)$(Platform)\$(Configuration)\   /y</Command>
+      <Command>copy /Y &quot;$(ProjectDir)config.ini&quot; &quot;$(OutDir)config.ini&quot;
+if exist &quot;$(ProjectDir)*.dll&quot; xcopy /Y &quot;$(ProjectDir)*.dll&quot; &quot;$(OutDir)&quot;
+xcopy /Y &quot;D:\cppsoft\mysql_connector\lib64\debug\*.dll&quot; &quot;$(OutDir)&quot;
+xcopy /Y &quot;D:\cppsoft\mysql_connector\lib64\*.dll&quot; &quot;$(OutDir)&quot;</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup />

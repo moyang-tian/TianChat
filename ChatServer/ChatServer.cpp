@@ -157,6 +157,7 @@ int main()
 
 		grpc_server_thread.join();
 		pointer_server->StopTimer();
+		pointer_server.reset();
 		logger->Stop();
 		return 0;
 	}

@@ -1,0 +1,132 @@
+#include <chrono>
+#include <condition_variable>
+#include <functional>
+#include <future>
+#include <iostream>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <queue>
+#include <string>
+#include <thread>
+#include <utility>
+#include <vector>
+
+// Test data and callbacks replace service dependencies; synchronization methods
+// below are copied verbatim from the selected production source at configure time.
+using namespace std;
+using namespace std::chrono_literals;
+#define TIANCHAT_LOG_DEBUG(expression) do {} while (false)
+#define TIANCHAT_LOG_WARNING(expression) do {} while (false)
+
+struct CSession {};
+struct RecvNode {
+    short _msg_id;
+    short _cur_len;
+    string storage;
+    const char* _data;
+    RecvNode(short id, string body)
+        : _msg_id(id), _cur_len(static_cast<short>(body.size())),
+          storage(std::move(body)), _data(storage.data()) {}
+};
+struct LogicNode {
+    shared_ptr<CSession> _session;
+    shared_ptr<RecvNode> _recvnode;
+};
+using FunCallBack = function<void(shared_ptr<CSession>, const short&, const string&)>;
+
+class LogicSystem {
+public:
+    ~LogicSystem();
+    void PostMsgToQue(shared_ptr<LogicNode> msg);
+    void DealMsg();
+    thread _worker_thread;
+    queue<shared_ptr<LogicNode>> _msg_que;
+    mutex _mutex;
+    condition_variable _consume;
+    bool _b_stop = false;
+    map<short, FunCallBack> _fun_callbacks;
+};
+
+// PRODUCTION_METHODS
+
+shared_ptr<LogicNode> message(short id, const string& body) {
+    auto node = make_shared<LogicNode>();
+    node->_recvnode = make_shared<RecvNode>(id, body);
+    return node;
+}
+
+void start_worker(LogicSystem& system) {
+    system._worker_thread = thread([&system] { system.DealMsg(); });
+}
+
+bool enqueue_progresses_while_callback_waits() {
+    promise<void> entered;
+    auto entered_future = entered.get_future();
+    promise<void> release;
+    auto release_future = release.get_future().share();
+    promise<void> enqueued;
+    auto enqueued_future = enqueued.get_future();
+    bool progressed = false;
+    bool callback_entered = false;
+    {
+        LogicSystem system;
+        system._fun_callbacks[1] = [&](shared_ptr<CSession>, const short&, const string&) {
+            entered.set_value();
+            release_future.wait();
+        };
+        system._fun_callbacks[2] = [](shared_ptr<CSession>, const short&, const string&) {};
+        start_worker(system);
+        system.PostMsgToQue(message(1, "first"));
+        callback_entered = entered_future.wait_for(2s) == future_status::ready;
+        thread producer([&] {
+            system.PostMsgToQue(message(2, "second"));
+            enqueued.set_value();
+        });
+        progressed = enqueued_future.wait_for(1s) == future_status::ready;
+        // Release and join before reporting failure, including the old-lock case.
+        release.set_value();
+        producer.join();
+    }
+    return callback_entered && progressed;
+}
+
+bool stop_drains_fifo_and_skips_unknown_message() {
+    vector<string> processed;
+    {
+        LogicSystem system;
+        system._fun_callbacks[1] = [&](shared_ptr<CSession>, const short&, const string& body) {
+            processed.push_back(body);
+        };
+        system.PostMsgToQue(message(1, "first"));
+        system.PostMsgToQue(message(999, "unknown"));
+        system.PostMsgToQue(message(1, "second"));
+        // Make stop visible before the consumer starts: it must still drain
+        // accepted messages, even if shutdown wins the scheduling race.
+        system._b_stop = true;
+        promise<void> finished;
+        auto finished_future = finished.get_future();
+        system._worker_thread = thread([&] {
+            system.DealMsg();
+            finished.set_value();
+        });
+        finished_future.wait();
+    }
+    return processed == vector<string>{"first", "second"};
+}
+
+bool stop_empty_worker_completes() {
+    LogicSystem system;
+    start_worker(system);
+    return true; // Its destructor runs before this function returns to the caller.
+}
+
+int main() {
+    const bool enqueue_ok = enqueue_progresses_while_callback_waits();
+    const bool drain_ok = stop_drains_fifo_and_skips_unknown_message();
+    const bool empty_ok = stop_empty_worker_completes();
+    cout << "enqueue while callback waits: " << (enqueue_ok ? "PASS" : "FAIL") << '\n'
+         << "stop drains FIFO and skips unknown: " << (drain_ok ? "PASS" : "FAIL") << '\n'
+         << "stop empty worker: " << (empty_ok ? "PASS" : "FAIL") << '\n';
+    return enqueue_ok && drain_ok && empty_ok ? 0 : 1;
+}

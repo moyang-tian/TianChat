@@ -57,19 +57,19 @@
     <ClCompile Include="ChatGrpcClient.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
-    <ClCompile Include="UserMgr.cpp">
+    <ClCompile Include="ChatServiceImpl.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
-    <ClCompile Include="ChatServiceImpl.cpp">
+    <ClCompile Include="UserMgr.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
     <ClCompile Include="DistLock.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
-    <ClCompile Include="utils.cpp">
+    <ClCompile Include="Logger.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
-    <ClCompile Include="Logger.cpp">
+    <ClCompile Include="utils.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
   </ItemGroup>
@@ -122,19 +122,19 @@
     <ClInclude Include="ChatGrpcClient.h">
       <Filter>头文件</Filter>
     </ClInclude>
-    <ClInclude Include="UserMgr.h">
+    <ClInclude Include="ChatServiceImpl.h">
       <Filter>头文件</Filter>
     </ClInclude>
-    <ClInclude Include="ChatServiceImpl.h">
+    <ClInclude Include="UserMgr.h">
       <Filter>头文件</Filter>
     </ClInclude>
     <ClInclude Include="DistLock.h">
       <Filter>头文件</Filter>
     </ClInclude>
-    <ClInclude Include="utils.h">
+    <ClInclude Include="Logger.h">
       <Filter>头文件</Filter>
     </ClInclude>
-    <ClInclude Include="Logger.h">
+    <ClInclude Include="utils.h">
       <Filter>头文件</Filter>
     </ClInclude>
   </ItemGroup>
