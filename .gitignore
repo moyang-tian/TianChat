@@ -14,7 +14,6 @@
 !*.pri
 !*.ui
 !*.qrc
-!ui_*.h
 !package.json
 !package-lock.json
 !yarn.lock
@@ -87,14 +86,15 @@ out/
 *.res
 *.rc2
 
-# Keep checked-in libraries when they are intentionally added.
-!*.dll
-!*.lib
-!*.so
-!*.dylib
-!*.a
-!*.la
-!*.lai
+# Libraries are supplied by the dependency toolchain, not source control.
+*.dll
+*.lib
+*.so
+*.so.*
+*.dylib
+*.a
+*.la
+*.lai
 
 # ============================================================
 # Qt / CMake generated files
@@ -112,12 +112,15 @@ install_manifest.txt
 .qtc_clangd/
 moc_*.cpp
 qrc_*.cpp
+ui_*.h
 *.qmlc
 *.jsc
 
 # Qt Creator user/session files
 *.pro.user
 *.pro.user.*
+*.qtvscr
+GeneratedFiles/
 *.creator.user
 *.cxx
 
@@ -145,6 +148,7 @@ dist/
 # ============================================================
 
 config.ini
+/VarifyServer/config.json
 *.config.local
 *.local.json
 *.env
@@ -170,6 +174,20 @@ logs/
 
 # Runtime-uploaded resource files, grouped by user id.
 ResourceServer/[0-9]*/
+
+# Runtime file storage used by config.ini.example.
+/ResourceServer/runtime/
+
+# Old nested project, machine metadata and private learning notes.
+/ChatServer2/ChatServer/
+/.reasonix/
+/LEARNING.md
+/HANDOFF.md
+/reasonix.toml
+/docs/superpowers/
+/(Join-Path
+__pycache__/
+*.py[cod]
 
 # ============================================================
 # OS files

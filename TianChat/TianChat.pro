@@ -87,6 +87,7 @@ HEADERS += \
     customizeedit.h \
     customizetextedit.h \
     filebubble.h \
+    filesavepaths.h \
     filetcpmgr.h \
     findfaildlg.h \
     findsuccessdlg.h \
@@ -115,28 +116,6 @@ HEADERS += \
     tcpmgr.h \
     textbubble.h \
     timerbtn.h \
-    ui_adduseritem.h \
-    ui_applyfriend.h \
-    ui_applyfrienditem.h \
-    ui_applyfriendpage.h \
-    ui_authenfriend.h \
-    ui_chatdialog.h \
-    ui_chatpage.h \
-    ui_chatuserwid.h \
-    ui_conuseritem.h \
-    ui_findfaildlg.h \
-    ui_findsuccessdlg.h \
-    ui_friendinfopage.h \
-    ui_friendlabel.h \
-    ui_grouptipitem.h \
-    ui_lineitem.h \
-    ui_loadingdlg.h \
-    ui_logindialog.h \
-    ui_mainwindow.h \
-    ui_offlinedialog.h \
-    ui_registerdialog.h \
-    ui_resetdialog.h \
-    ui_userinfopage.h \
     userdata.h \
     userinfopage.h \
     usermgr.h
@@ -174,7 +153,6 @@ else: unix:!android: target.path = /opt/$${TARGET}/bin
 !isEmpty(target.path): INSTALLS += target
 
 RESOURCES += \
-    rc.qrc \
     rc.qrc
 
 DISTFILES += \

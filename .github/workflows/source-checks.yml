@@ -1,0 +1,30 @@
+name: Source checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  static-and-isolated-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check tracked source, examples and documentation
+        run: python tools/check_repository.py
+      - name: Test verification handler without SMTP or Redis
+        run: node --test tests/share_prep/test_mail_sender.cjs
+      - name: Check JavaScript syntax
+        run: |
+          for file in VarifyServer/*.js; do
+            node --check "$file"
+          done

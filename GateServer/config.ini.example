@@ -1,0 +1,32 @@
+; Copy to config.ini and replace CHANGE_ME values before running.
+[GateServer]
+Port=8080
+
+; This spelling matches VerifyGrpcClient.cpp.
+[VarifyServer]
+Host=127.0.0.1
+Port=50051
+
+[StatusServer]
+Host=127.0.0.1
+Port=50052
+
+[ResServer]
+Host=127.0.0.1
+Port=9090
+
+[Mysql]
+Host=127.0.0.1
+Port=3306
+User=tianchat
+Passwd=CHANGE_ME_MYSQL_PASSWORD
+Schema=chat_db
+
+[Redis]
+Host=127.0.0.1
+Port=6379
+Passwd=CHANGE_ME_REDIS_PASSWORD
+
+[Logger]
+Directory=logs
+ServiceName=gateserver

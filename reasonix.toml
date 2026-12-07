@@ -1,2 +1,0 @@
-[permissions]
-allow = ["Bash=git status --short; Write-Output \"---- recent commits ----\"; git log --oneline -8", "Bash=git diff --stat | Select-Object -Last 30"]

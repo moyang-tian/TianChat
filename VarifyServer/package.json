@@ -1,13 +1,13 @@
 {
   "name": "varifyserver",
   "version": "1.0.0",
-  "description": "",
+  "description": "TianChat verification service",
   "main": "server.js",
   "scripts": {
     "serve": "node server.js"
   },
   "author": "",
-  "license": "ISC",
+  "license": "GPL-3.0",
   "type": "commonjs",
   "dependencies": {
     "@grpc/grpc-js": "^1.14.4",
