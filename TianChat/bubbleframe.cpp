@@ -1,6 +1,9 @@
 ﻿#include "BubbleFrame.h"
 #include <QPainter>
 #include <QDebug>
+#include <QContextMenuEvent>
+#include <QMenu>
+
 const int WIDTH_SANJIAO  = 8;  //三角宽
 BubbleFrame::BubbleFrame(ChatRole role, QWidget *parent)
     :QFrame(parent)
@@ -69,4 +72,25 @@ void BubbleFrame::paintEvent(QPaintEvent *e)
     }
 
     return QFrame::paintEvent(e);
+}
+
+void BubbleFrame::contextMenuEvent(QContextMenuEvent *event) {
+    // popup 不进入嵌套事件循环；切换会话销毁气泡时，菜单随父控件销毁。
+    auto *menu = new QMenu(this);
+    menu->setAttribute(Qt::WA_DeleteOnClose);
+
+    populateContextMenu(*menu);
+
+    if (menu->isEmpty()) {
+        delete menu;
+        event->ignore();
+        return;
+    }
+
+    event->accept();
+    menu->popup(event->globalPos());
+}
+
+void BubbleFrame::populateContextMenu(QMenu &menu){
+    Q_UNUSED(menu);
 }

@@ -463,7 +463,7 @@ void FileTcpMgr::initHandlers()
 			return;
 		}
 
-		//为了简单起见，先处理网络正常情况  
+		//为了简单起见，先处理网络正常情况
 		auto receiver = recvObj["receiver"].toInt();
 		auto sender = recvObj["sender"].toInt();
 
@@ -483,7 +483,7 @@ void FileTcpMgr::initHandlers()
 			//更新已经传输的文件大小
 			file_info->_rsp_size = file_info->_total_size;
 			//将文件移动到用户自己的资源目录
-			//客户端存储聊天记录，按照如下格式存储C:\Users\secon\AppData\Roaming\llfcchat\chatimg\uid, uid为对方uid
+			// 资源缓存按 AppDataLocation/user/<current_uid>/chatimg/<sender_uid>/<unique_name> 组织。
 			auto uid = UserMgr::GetInstance()->GetUid();
 			QString storageDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
 			QString img_path_str = storageDir + "/user/" + QString::number(uid) + "/chatimg/" + QString::number(file_info->_sender);
@@ -1045,10 +1045,28 @@ void FileTcpMgr::initHandlers()
             qDebug() << "parse create private chat json parse failed " << err;
             return;
         }
+        // 根据唯一文件名定位对应下载任务。
+        QString name = jsonObj["name"].toString();
+
+        auto file_info = UserMgr::GetInstance()->GetTransFileByName(name);
+        if (file_info == nullptr) {
+            qDebug() << "file: " << name << " not found";
+            return;
+        }
 
         int err = jsonObj["error"].toInt();
         if (err != ErrorCodes::SUCCESS) {
-            qDebug() << "get create private chat failed, error is " << err;
+            const QString reason =
+                QStringLiteral("服务端拒绝下载，错误码：%1").arg(err);
+
+            file_info->_seq = 1;
+            file_info->_last_confirmed_seq = 0;
+            file_info->_current_size = 0;
+            file_info->_rsp_size = 0;
+            file_info->_transfer_state = TransferState::Failed;
+            emit sig_update_download_progress(file_info);
+            emit sig_transfer_failed(file_info, reason);
+            qDebug() << "file download rejected, error is " << err;
             return;
         }
 
@@ -1061,13 +1079,7 @@ void FileTcpMgr::initHandlers()
         qint64  total_size = total_size_str.toLongLong(nullptr);
         QString current_size_str = jsonObj["current_size"].toString();
         qint64  current_size = current_size_str.toLongLong(nullptr);
-        QString name = jsonObj["name"].toString();
 
-        auto file_info = UserMgr::GetInstance()->GetTransFileByName(name);
-        if (file_info == nullptr) {
-            qDebug() << "file: " << name << " not found";
-            return;
-        }
 
         file_info->_current_size = current_size;
         file_info->_rsp_size = current_size;
@@ -1274,7 +1286,7 @@ void FileTcpMgr::initHandlers()
 		QString total_size_str = jsonObj["total_size"].toString();
 		int64_t total_size = total_size_str.toLongLong();  // 64位整数
 		auto uid = UserMgr::GetInstance()->GetUid();
-		//客户端存储聊天记录，按照如下格式存储C:\Users\secon\AppData\Roaming\llfcchat\chatimg\uid, uid为对方uid
+		// 资源缓存按 AppDataLocation/user/<current_uid>/chatimg/<sender_uid>/<unique_name> 组织。
 		QString storageDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
 		QString img_path_str = storageDir + "/user/" + QString::number(uid) + "/chatimg/" + QString::number(sender_id);
 		auto file_info = UserMgr::GetInstance()->GetTransFileByName(name);
@@ -1304,7 +1316,7 @@ void FileTcpMgr::initHandlers()
 		jsonObj_send["receiver_id"] = recv_id;
 		jsonObj_send["message_id"] = message_id;
 		jsonObj_send["uid"] = uid;
-		//客户端存储聊天记录，按照如下格式存储C:\Users\secon\AppData\Roaming\llfcchat\chatimg\uid, uid为对方uid
+		// 资源缓存按 AppDataLocation/user/<current_uid>/chatimg/<sender_uid>/<unique_name> 组织。
 		QDir chatimgDir(img_path_str);
 		jsonObj["client_path"] = img_path_str;
 		if (!chatimgDir.exists()) {
@@ -1317,12 +1329,12 @@ void FileTcpMgr::initHandlers()
 		FileTcpMgr::GetInstance()->SendData(ID_IMG_CHAT_DOWN_REQ, send_data);
 
 	});
-	
+
 }
 
 void FileTcpMgr::CopyFile(QString src_path, QString dst_path, QString dst_dir) {
 	//将文件移动到用户自己的资源目录
-	//客户端存储聊天记录，按照如下格式存储C:\Users\secon\AppData\Roaming\llfcchat\chatimg\uid, uid为对方uid
+	// 资源缓存按 AppDataLocation/user/<current_uid>/chatimg/<sender_uid>/<unique_name> 组织。
 
 	QDir chatimgDir(dst_dir);
 	if (!chatimgDir.exists()) {
@@ -1513,7 +1525,7 @@ void FileTcpMgr::slot_continue_download_file(QString unique_name) {
 	if (file_info == nullptr) {
 		return;
 	}
-	
+
 	if (file_info->_current_size >= file_info->_total_size) {
 		qDebug() << "file has received finished";
 		return;

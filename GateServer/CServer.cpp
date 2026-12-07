@@ -2,6 +2,7 @@
 #include <iostream>
 #include "HttpConnection.h"
 #include "AsioIOServicePool.h"
+#include "Logger.h"
 CServer::CServer(boost::asio::io_context& ioc, unsigned short& port) :_ioc(ioc),
 _acceptor(ioc, tcp::endpoint(tcp::v4(), port)) {
 
@@ -26,7 +27,7 @@ void CServer::Start()
 			self->Start();
 		}
 		catch (std::exception& exp) {
-			std::cout << "exception is " << exp.what() << std::endl;
+			TIANCHAT_LOG_ERROR("GateServer accept handler exception, error=" << exp.what());
 			self->Start();
 		}
 	});

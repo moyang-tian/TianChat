@@ -1103,7 +1103,7 @@ void TcpMgr::initHandlers()
              origin_name = img_name;
          }
          auto uid = UserMgr::GetInstance()->GetUid();
-         //客户端存储聊天记录，按照如下格式存储C:\Users\secon\AppData\Roaming\llfcchat\chatimg\uid, uid为对方uid
+         // 资源缓存按 AppDataLocation/user/<current_uid>/chatimg/<sender_uid>/<unique_name> 组织。
          QString storageDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
          QString img_path_str = storageDir +"/user/"+ QString::number(uid)+ "/chatimg/" + QString::number(sender_id);
          auto file_info = UserMgr::GetInstance()->GetTransFileByName(img_name);
@@ -1143,7 +1143,7 @@ void TcpMgr::initHandlers()
          jsonObj_send["receiver_id"] = receiver_id;
          jsonObj_send["message_id"] = message_id;
          jsonObj_send["uid"] = uid;
-         //客户端存储聊天记录，按照如下格式存储C:\Users\secon\AppData\Roaming\llfcchat\chatimg\uid, uid为对方uid
+         // 资源缓存按 AppDataLocation/user/<current_uid>/chatimg/<sender_uid>/<unique_name> 组织。
          QDir chatimgDir(img_path_str);
          jsonObj["client_path"] = img_path_str;
          if (!chatimgDir.exists()) {
@@ -1184,7 +1184,7 @@ void TcpMgr::initHandlers()
             origin_name = img_name;
         }
         auto uid = UserMgr::GetInstance()->GetUid();
-        //客户端存储聊天记录，按照如下格式存储C:\Users\secon\AppData\Roaming\llfcchat\chatimg\uid, uid为对方uid
+        // 资源缓存按 AppDataLocation/user/<current_uid>/chatimg/<sender_uid>/<unique_name> 组织。
         QString storageDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
         QString img_path_str = storageDir +"/user/"+ QString::number(uid)+ "/chatimg/" + QString::number(sender_id);
         auto file_info = UserMgr::GetInstance()->GetTransFileByName(img_name);
@@ -1226,7 +1226,7 @@ void TcpMgr::initHandlers()
         jsonObj_send["receiver_id"] = receiver_id;
         jsonObj_send["message_id"] = message_id;
         jsonObj_send["uid"] = uid;
-        //客户端存储聊天记录，按照如下格式存储C:\Users\secon\AppData\Roaming\llfcchat\chatimg\uid, uid为对方uid
+        // 资源缓存按 AppDataLocation/user/<current_uid>/chatimg/<sender_uid>/<unique_name> 组织。
         QDir chatimgDir(img_path_str);
         jsonObj["client_path"] = img_path_str;
         if (!chatimgDir.exists()) {

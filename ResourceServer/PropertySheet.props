@@ -13,6 +13,7 @@
       <PerUserRedirection>true</PerUserRedirection>
     </Link>
     <ClCompile>
+      <PreprocessorDefinitions>_SILENCE_CXX17_ITERATOR_BASE_CLASS_DEPRECATION_WARNING;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <AdditionalIncludeDirectories>D:\cppsoft\mysql_connector\include;D:\git_clone_source\grpc\include;D:\git_clone_source\grpc\third_party\protobuf\src;D:\git_clone_source\grpc\third_party\abseil-cpp;D:\git_clone_source\grpc\third_party\address_sorting\include;D:\git_clone_source\grpc\third_party\re2;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <PostBuildEvent>

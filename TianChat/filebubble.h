@@ -8,6 +8,8 @@
 #include <QProgressBar>
 #include "global.h"
 
+class QLabel;
+
 class FileBubble:public BubbleFrame
 {
     Q_OBJECT
@@ -40,7 +42,7 @@ public:
     /**
      * @brief 设置当前传输状态并同步 UI。
      * @param state 新的 TransferState。
-     * @return 无返回值。状态写入本控件和 MsgInfo，并更新进度条及覆盖图标。
+     * @return 无返回值。状态写入本控件和 MsgInfo，并更新进度条、失败文字及覆盖图标。
      */
     void setState(TransferState state);
 
@@ -74,6 +76,9 @@ public:
     // 更新文件元数据对应的预览图，但不改变传输状态。
     void setPreviewPixmap(const QPixmap& picture);
 
+protected:
+    void populateContextMenu(QMenu &menu) override;
+
 signals:
     /**
      * @brief 请求暂停当前传输。
@@ -104,6 +109,12 @@ private slots:
     void onFileClicked();
 
 private:
+    // 上传消息使用原路径，下载和历史消息使用目录加唯一文件名。
+    QString localFilePath() const;
+    bool canOpenLocalFile() const;
+    void openLocalTarget(bool openFolder);
+    void saveAs();
+
     /**
      * @brief 根据当前传输状态设置图片覆盖图标。
      * @return 无返回值。传输中显示暂停，暂停显示播放，失败显示下载图标。
@@ -111,7 +122,7 @@ private:
     void updateIconOverlay();
 
     /**
-     * @brief 根据图片和进度条是否可见重新计算气泡固定尺寸。
+     * @brief 根据图片、进度条及失败文字是否可见重新计算气泡固定尺寸。
      * @return 无返回值。
      */
     void adjustSize();
@@ -122,6 +133,8 @@ private:
     ClickableLabel* m_picLabel;
     // 传输中的进度显示控件。
     QProgressBar* m_progressBar;
+    // 仅在传输失败时显示；其他状态隐藏，不占用布局高度。
+    QLabel* m_statusLabel;
     // 当前 UI 状态，同时会同步到 _msg_info->_transfer_state。
     TransferState m_state;
 

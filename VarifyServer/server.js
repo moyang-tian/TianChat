@@ -1,19 +1,19 @@
 
-console.log(" 开始加载依赖...");
+const logger = require('./logger');
+logger.info("VarifyServer loading dependencies");
 const grpc = require('@grpc/grpc-js')
 const message_proto = require('./proto')
 const const_module = require('./const');
 const { v4: uuidv4 } = require('uuid');
 const emailModule = require('./email');
+const config_module = require('./config');
 const redis_module=require('./redis');
 
-
 async function GetVarifyCode(call, callback) {
-    console.log("email is ", call.request.email);
+    logger.info("verification code request received");
     
     try {
         let query_res=await redis_module.GetRedis(const_module.code_prefix+call.request.email);
-        console.log("query_res is",query_res);
         let uniqueId = query_res;
         if(query_res==null){
             uniqueId=uuidv4();
@@ -30,18 +30,18 @@ async function GetVarifyCode(call, callback) {
             }
         }
 
-        console.log("uniqueId is ", uniqueId);
+        logger.debug("verification code lookup completed", { cached: query_res !== null });
         
         let text_str = '您的验证码为' + uniqueId + '请三分钟内完成注册';
         let mailOptions = {
-            from: '18835695290@163.com',
+            from: config_module.email_user,
             to: call.request.email,
             subject: '验证码',
             text: text_str,
         };
 
         let send_res = await emailModule.SendMail(mailOptions);
-        console.log("send res is ", send_res);
+        logger.info("verification email send completed", { success: Boolean(send_res) });
         
         if(!send_res){
             callback(null, { 
@@ -59,7 +59,7 @@ async function GetVarifyCode(call, callback) {
 
     } catch(error) {
 
-        console.error("获取验证码异常：", error); // 加日志方便调试
+        logger.error("verification code request failed", error);
         callback(null, { 
             error: const_module.Errors.Exception,
             email: call.request.email
@@ -73,7 +73,7 @@ function main() {
     server.addService(message_proto.VarifyService.service, { GetVarifyCode: GetVarifyCode })
     server.bindAsync('0.0.0.0:50051', grpc.ServerCredentials.createInsecure(), () => {
         // server.start()
-        console.log('grpc server started')        
+        logger.info('VarifyServer gRPC server started', { address: '0.0.0.0:50051' });
     })
 }
 

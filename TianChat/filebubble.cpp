@@ -2,6 +2,20 @@
 
 #include <QLabel>
 #include <QTimer>
+#include <QMenu>
+#include <QAction>
+#include <QGuiApplication>
+#include <QClipboard>
+#include <QDesktopServices>
+#include <QFileInfo>
+#include <QMessageBox>
+#include <QUrl>
+#include <QFileDialog>
+#include <QFile>
+#include <QSaveFile>
+#include <QStandardPaths>
+#include <QPointer>
+#include "filesavepaths.h"
 
 #define PIC_MAX_WIDTH 160
 #define PIC_MAX_HEIGHT 90
@@ -41,6 +55,15 @@ FileBubble::FileBubble(const QPixmap &picture, ChatRole role, int total, QWidget
     m_progressBar->setRange(0, 100);
     m_progressBar->setValue(0);
     m_progressBar->setTextVisible(true);
+
+    // 在首次 setState 前创建，确保所有状态入口都能统一刷新提示。
+    m_statusLabel = new QLabel(container);
+    m_statusLabel->setObjectName(QStringLiteral("transferStatusLabel"));
+    m_statusLabel->setTextFormat(Qt::PlainText);
+    m_statusLabel->setWordWrap(true);
+    m_statusLabel->setAlignment(Qt::AlignCenter);
+    m_statusLabel->setStyleSheet("color: #c62828; font-size: 11px;");
+    m_statusLabel->hide();
     setState(TransferState::None);
 
     // 样式美化
@@ -61,13 +84,14 @@ FileBubble::FileBubble(const QPixmap &picture, ChatRole role, int total, QWidget
 
     m_vLayout->addWidget(m_picLabel);
     m_vLayout->addWidget(m_progressBar);
+    m_vLayout->addWidget(m_statusLabel);
     this->setWidget(container);
     adjustSize();
 }
 
 void FileBubble::adjustSize()
 {
-    // 以图片尺寸和 BubbleFrame 外边距为基础；进度条可见时额外加上其高度和间距。
+    // 固定气泡尺寸需纳入可见的附加控件；文字按当前预览宽度换行。
     int left_margin = this->layout()->contentsMargins().left();
     int right_margin = this->layout()->contentsMargins().right();
     int v_margin = this->layout()->contentsMargins().bottom();
@@ -77,6 +101,14 @@ void FileBubble::adjustSize()
 
     if (m_progressBar->isHidden() == false) {
         height += m_progressBar->height() + m_vLayout->spacing();
+    }
+
+    m_statusLabel->setFixedWidth(m_pixmapSize.width());
+    if (!m_statusLabel->isHidden()) {
+        const int textHeight = qMax(m_statusLabel->fontMetrics().height(),
+            m_statusLabel->heightForWidth(m_pixmapSize.width()));
+        m_statusLabel->setFixedHeight(textHeight);
+        height += textHeight + m_vLayout->spacing();
     }
 
     setFixedSize(width, height);
@@ -111,16 +143,12 @@ void FileBubble::showProgress(bool show)
 void FileBubble::resumeState() {
     // 根据 MsgInfo 记录的方向恢复正在上传或下载的状态，并刷新覆盖图标。
     if (_msg_info->_transfer_type == TransferType::Download) {
-        _msg_info->_transfer_state = TransferState::Downloading;
-        m_state = TransferState::Downloading;
-        updateIconOverlay();
+        setState(TransferState::Downloading);
         return;
     }
 
     if (_msg_info->_transfer_type == TransferType::Upload) {
-        _msg_info->_transfer_state = TransferState::Uploading;
-        m_state = TransferState::Uploading;
-        updateIconOverlay();
+        setState(TransferState::Uploading);
         return;
     }
 }
@@ -133,6 +161,10 @@ void FileBubble::setState(TransferState state)
     if (_msg_info) {
         _msg_info->_transfer_state = state;
     }
+
+    const bool failed = state == TransferState::Failed;
+    m_statusLabel->setText(failed ? QStringLiteral("传输失败，点击重试") : QString());
+    m_statusLabel->setVisible(failed);
 
     // 根据状态显示/隐藏进度条
     switch (state) {
@@ -154,6 +186,7 @@ void FileBubble::setState(TransferState state)
     }
 
     updateIconOverlay();
+    adjustSize();
 }
 
 void FileBubble::setMsgInfo(std::shared_ptr<MsgInfo> msg)
@@ -209,6 +242,177 @@ void FileBubble::setPreviewPixmap(const QPixmap& picture)
     m_picLabel->setFixedSize(pix.size());
     m_progressBar->setFixedWidth(pix.width());
     adjustSize();
+}
+
+void FileBubble::populateContextMenu(QMenu &menu)
+{
+    if (!_msg_info) {
+        return;
+    }
+
+    QString fileName = _msg_info->_origin_name;
+    if (fileName.isEmpty()) {
+        fileName = _msg_info->_unique_name;
+    }
+
+    QAction *copyAction =
+        menu.addAction(QStringLiteral("复制文件名"));
+
+    connect(copyAction, &QAction::triggered,
+            this, [fileName]() {
+                QGuiApplication::clipboard()->setText(fileName);
+            });
+
+    menu.addSeparator();
+    auto *openAction = menu.addAction(QStringLiteral("打开文件"));
+    auto *folderAction = menu.addAction(QStringLiteral("打开所在文件夹"));
+    const bool available = canOpenLocalFile();
+    openAction->setEnabled(available);
+    folderAction->setEnabled(available);
+
+    connect(openAction, &QAction::triggered, this, [this]() {
+        openLocalTarget(false);
+    });
+    connect(folderAction, &QAction::triggered, this, [this]() {
+        openLocalTarget(true);
+    });
+
+    auto *saveAction = menu.addAction(QStringLiteral("另存为"));
+    saveAction->setEnabled(available);
+    connect(saveAction, &QAction::triggered, this, &FileBubble::saveAs);
+}
+
+void FileBubble::saveAs()
+{
+    if (!canOpenLocalFile()) {
+        return;
+    }
+
+    const QString sourcePath = localFilePath();
+    const QString suggestedPath = FileSavePaths::suggestedPath(
+        QStandardPaths::writableLocation(QStandardPaths::DownloadLocation),
+        QStandardPaths::writableLocation(QStandardPaths::HomeLocation),
+        _msg_info->_origin_name, _msg_info->_unique_name);
+    if (suggestedPath.isEmpty()) {
+        QMessageBox::warning(this, QStringLiteral("无法保存"),
+            QStringLiteral("无法获取默认保存目录或文件名。"));
+        return;
+    }
+
+    QPointer<FileBubble> guard(this);
+    const QString targetPath = QFileDialog::getSaveFileName(this,
+        QStringLiteral("另存为"), suggestedPath, QStringLiteral("所有文件 (*)"));
+    // Native file dialogs process events: the bubble may have been destroyed.
+    if (!guard || targetPath.isEmpty()) {
+        return;
+    }
+    if (!canOpenLocalFile() || sourcePath != localFilePath()) {
+        QMessageBox::warning(this, QStringLiteral("无法保存"),
+            QStringLiteral("源文件当前不可用。"));
+        return;
+    }
+    if (QFileInfo(sourcePath) == QFileInfo(targetPath)) {
+        QMessageBox::information(this, QStringLiteral("提示"),
+            QStringLiteral("请选择与源文件不同的位置或名称。"));
+        return;
+    }
+
+    QFile source(sourcePath);
+    if (!source.open(QIODevice::ReadOnly)) {
+        QMessageBox::warning(this, QStringLiteral("读取失败"), source.errorString());
+        return;
+    }
+    QSaveFile target(targetPath);
+    // Keep QSaveFile's default temporary-file mode; never delete the old target.
+    if (!target.open(QIODevice::WriteOnly)) {
+        QMessageBox::warning(this, QStringLiteral("保存失败"), target.errorString());
+        return;
+    }
+    while (true) {
+        const QByteArray chunk = source.read(1024 * 1024);
+        if (source.error() != QFileDevice::NoError) {
+            target.cancelWriting();
+            QMessageBox::warning(this, QStringLiteral("读取失败"), source.errorString());
+            return;
+        }
+        if (chunk.isEmpty()) {
+            break;
+        }
+        if (target.write(chunk) != chunk.size()) {
+            const QString reason = target.errorString();
+            target.cancelWriting();
+            QMessageBox::warning(this, QStringLiteral("写入失败"), reason);
+            return;
+        }
+    }
+    source.close();
+    if (!target.commit()) {
+        QMessageBox::warning(this, QStringLiteral("保存失败"), target.errorString());
+        return;
+    }
+    QMessageBox::information(this, QStringLiteral("保存完成"),
+        QStringLiteral("文件已保存到：\n%1").arg(targetPath));
+}
+
+QString FileBubble::localFilePath() const
+{
+    if (!_msg_info || _msg_info->_text_or_url.isEmpty()) {
+        return {};
+    }
+
+    if (_msg_info->_transfer_type == TransferType::Download) {
+        if (_msg_info->_unique_name.isEmpty()) {
+            return {};
+        }
+        return QDir(_msg_info->_text_or_url).filePath(_msg_info->_unique_name);
+    }
+
+    return _msg_info->_text_or_url;
+}
+
+bool FileBubble::canOpenLocalFile() const
+{
+    if (!_msg_info) {
+        return false;
+    }
+    const auto ready = [](TransferState state) {
+        return state == TransferState::Completed || state == TransferState::None;
+    };
+    // 历史缓存的状态为 None。传输中即使已有部分文件，也不能打开。
+    if (!ready(m_state) || !ready(_msg_info->_transfer_state)) {
+        return false;
+    }
+    const QString path = localFilePath();
+    return !path.isEmpty() && QFileInfo(path).isFile();
+}
+
+void FileBubble::openLocalTarget(bool openFolder)
+{
+    // 菜单打开后传输可能更新，因此执行时重新核对共享状态。
+    if (!_msg_info) {
+        return;
+    }
+    const auto ready = [](TransferState state) {
+        return state == TransferState::Completed || state == TransferState::None;
+    };
+    if (!ready(m_state) || !ready(_msg_info->_transfer_state)) {
+        return;
+    }
+
+    const QString path = localFilePath();
+    const QFileInfo fileInfo(path);
+    if (path.isEmpty() || !fileInfo.isFile()) {
+        QMessageBox::information(this, QStringLiteral("无法打开"),
+            QStringLiteral("本地文件不存在，可能已被移动或删除。"));
+        return;
+    }
+
+    const QString target = openFolder ? fileInfo.absolutePath()
+                                      : fileInfo.absoluteFilePath();
+    if (!QDesktopServices::openUrl(QUrl::fromLocalFile(target))) {
+        QMessageBox::warning(this, QStringLiteral("无法打开"),
+            QStringLiteral("系统未能打开该文件或文件夹。"));
+    }
 }
 
 void FileBubble::onFileClicked()

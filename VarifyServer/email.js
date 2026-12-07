@@ -1,5 +1,6 @@
 const nodemailer = require('nodemailer');
 const config_module = require("./config")
+const logger = require('./logger');
 
 /**
  * 创建发送邮件的代理
@@ -24,7 +25,7 @@ function SendMail(mailOptions_){
     return new Promise(function(resolve, reject){
         //关键：10秒超时强制结束，防止无限等待
         const timeoutId = setTimeout(() => {
-            console.error("邮件发送超时(10秒),强制终止");
+            logger.error("email send timeout after 10 seconds");
             reject(new Error("邮件发送超时:连接SMTP服务器超时"));
         }, 10000);
 
@@ -33,10 +34,10 @@ function SendMail(mailOptions_){
             clearTimeout(timeoutId);
             
             if (error) {
-                console.error("邮件发送失败，详细错误：", error);
+                logger.error("email send failed", error);
                 reject(error);
             } else {
-                console.log('邮件已成功发送：' + info.response);
+                logger.info('email send succeeded');
                 resolve(info.response);
             }
         });

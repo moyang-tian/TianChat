@@ -1,6 +1,7 @@
 // 1. 导入模块
 const config_module = require('./config')
 const Redis = require("ioredis");
+const logger = require('./logger');
 
 // 2. 创建 Redis 客户端实例
 const RedisCli = new Redis({
@@ -15,7 +16,7 @@ const RedisCli = new Redis({
 
 // 3. 监听 Redis 连接错误
 RedisCli.on("error", function (err) {
-    console.log("RedisCli connect error");
+    logger.error("Redis client connection error", err);
     // RedisCli.quit(); // 出错时关闭客户端
 });
 
@@ -24,13 +25,13 @@ async function GetRedis(key) {
     try {
         const result = await RedisCli.get(key)
         if (result == null) {
-            console.log('result:', '<' + result + '>', 'This key cannot be find...')
+            logger.debug('Redis key not found');
             return null
         }
-        console.log('Result:', '<' + result + '>', 'Get key success!...');
+        logger.debug('Redis GET succeeded');
         return result
     } catch (error) {
-        console.log('getRedis error is', error);
+        logger.error('Redis GET failed', error);
         return null
     }
 }
@@ -46,15 +47,15 @@ async function QueryRedis(key) {
         const result = await RedisCli.exists(key);
         // 判断结果：返回0表示key不存在
         if (result === 0) {
-            console.log('result:<','<'+result+'>','This key is null...');
+            logger.debug('Redis key does not exist');
             return null;
         }
         // key存在，返回结果（值为1）
-        console.log('Result:','<'+result+'>','With this value!...');
+        logger.debug('Redis EXISTS succeeded');
         return result;
     } catch(error) {
         // 捕获所有错误（连接错误、Redis服务错误等）
-        console.log('QueryRedis error is', error);
+        logger.error('Redis EXISTS failed', error);
         return null;
     }
 }
@@ -75,7 +76,7 @@ async function SetRedisExpire(key, value, exptime) {
         await RedisCli.expire(key, exptime);
         return true;
     } catch (error) {
-        console.log('SetRedisExpire error is', error);
+        logger.error('Redis SETEX operation failed', error);
         return false;
     }
 }
