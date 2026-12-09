@@ -178,6 +178,9 @@ def main():
     check("tracked source excludes recognizable private key/token literals", not credential_paths)
     for name in credential_paths:
         print(f"  inspect: {name}")
+    check("database verification record is present and contains no credentials",
+          (ROOT / "tests/share_prep/database_check.md").is_file()
+          and not re.search(r"(?i)(password|passwd)\s*=\s*[^`\s]+", (ROOT / "tests/share_prep/database_check.md").read_text(encoding="utf-8")))
     print(f"TOTAL {checked - failed} passed, {failed} failed")
     print("Scope: current index and working files only; no build, secret-history scan or service startup.")
     return 1 if failed else 0
